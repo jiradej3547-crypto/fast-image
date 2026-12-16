@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fast image – รูปของคุณ</title>
+</head>
+<body style="margin:0;text-align:center;font-family:sans-serif;background:#111;color:#fff">
+  <img id="p" style="width:100%;display:block">
+  <p>📲 กดค้างที่รูป แล้วเลือก "บันทึกรูปภาพ"</p>
+  <a id="dl" style="color:#4cf">หรือกดตรงนี้เพื่อดาวน์โหลดไฟล์</a>
+  <script>
+    const id = new URLSearchParams(location.search).get('id');
+    document.getElementById('p').src = 'https://lh3.googleusercontent.com/d/' + id;
+    document.getElementById('dl').href = 'https://drive.google.com/uc?export=download&id=' + id;
+  </script>
+</body>
+</html>

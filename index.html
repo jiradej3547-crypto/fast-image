@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fast image</title>
+<style>
+  body{margin:0;background:#111;color:#fff;font-family:sans-serif;text-align:center}
+  .screen{display:none;min-height:100vh;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:16px;box-sizing:border-box}
+  .screen.active{display:flex}
+  button{font-size:20px;padding:14px 28px;border:0;border-radius:14px;background:#e63946;color:#fff;cursor:pointer}
+  .choices{display:flex;flex-wrap:wrap;justify-content:center;gap:12px}
+  .choices button{background:#333;min-width:150px}
+  #cam{width:100%;max-width:600px;border-radius:12px;transform:scaleX(-1)}
+  #count{position:fixed;top:35%;left:0;right:0;font-size:140px;font-weight:bold;text-shadow:0 0 20px #000;pointer-events:none}
+  #flash{position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none;transition:opacity .25s}
+  #preview{max-width:90%;max-height:65vh;border-radius:8px}
+  #qr{width:260px;height:260px;background:#fff;padding:10px;border-radius:12px}
+</style>
+</head>
+<body>
+
+<!-- หน้าแรก: เลือกแบบ -->
+<section id="s-start" class="screen active">
+  <h1>📸 Fast image</h1>
+  <p>เลือกแบบรูป</p>
+  <div class="choices">
+    <button onclick="start('one')">1 รูป</button>
+    <button onclick="start('two')">2 รูป</button>
+    <button onclick="start('grid4')">4 รูป (ตาราง)</button>
+    <button onclick="start('strip4')">4 รูป (แถบยาว)</button>
+  </div>
+</section>
+
+<!-- หน้าถ่าย -->
+<section id="s-shoot" class="screen">
+  <video id="cam" autoplay playsinline muted></video>
+  <p id="progress"></p>
+</section>
+
+<!-- หน้าดูตัวอย่าง -->
+<section id="s-preview" class="screen">
+  <img id="preview">
+  <div>
+    <button onclick="start(shotsN)" style="background:#555">ถ่ายใหม่</button>
+    <button onclick="confirmPhoto()">ใช้รูปนี้</button>
+  </div>
+</section>
+
+<!-- หน้า QR -->
+<section id="s-qr" class="screen">
+  <p id="status"></p>
+  <img id="qr">
+  <p>สแกนเพื่อบันทึกรูป</p>
+  <button id="retry" onclick="confirmPhoto()" style="background:#555" hidden>ลองอัปโหลดใหม่</button>
+  <button onclick="reset()">เสร็จแล้ว</button>
+</section>
+
+<div id="count"></div>
+<div id="flash"></div>
+
+<script>
+const GAS_URL = 'https://script.google.com/macros/s/AKfycbz2eDdOCS_VSONme3t59YRA-8NSZoUoM02oa4F0QJqHG4-xydAVtESVkC8iM2rElMNV/exec';
+
+// แบบกรอบ: ขนาดรูป, ไฟล์กรอบ, ตำแหน่งช่องรูป [x, y, กว้าง, สูง]
+const LAYOUTS = {
+  one:    { w: 1200, h: 1800, frame: 'frame-one.png',
+            slots: [[50,50,1100,1400]] },
+  two:    { w: 1200, h: 1800, frame: 'frame-two.png',
+            slots: [[50,50,1100,685],[50,765,1100,685]] },
+  grid4:  { w: 1200, h: 1800, frame: 'frame-grid4.png',
+            slots: [[50,50,535,685],[615,50,535,685],[50,765,535,685],[615,765,535,685]] },
+  strip4: { w: 600,  h: 1800, frame: 'frame-strip4.png',
+            slots: [[30,30,540,350],[30,400,540,350],[30,770,540,350],[30,1140,540,350]] },
+};
+
+let stream, shotsN, qrTimer;
+const $ = id => document.getElementById(id);
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const show = id => document.querySelectorAll('.screen')
+  .forEach(s => s.classList.toggle('active', s.id === id));
+
+// เปิดกล้อง (เปิดครั้งเดียวแล้วใช้ต่อ)
+async function openCam() {
+  if (stream) return;
+  stream = await navigator.mediaDevices.getUserMedia({
+    video: { facingMode: 'user', width: { ideal: 1920 }, height: { ideal: 1080 } },
+    audio: false
+  });
+  $('cam').srcObject = stream;
+  await $('cam').play();
+}
+
+async function countdown(n) {
+  for (let i = n; i > 0; i--) { $('count').textContent = i; await sleep(1000); }
+  $('count').textContent = '';
+}
+
+function flash() {
+  $('flash').style.opacity = 1;
+  setTimeout(() => $('flash').style.opacity = 0, 150);
+}
+
+// ถ่ายภาพจากวิดีโอ (กลับด้านแบบกระจก)
+function snap() {
+  const v = $('cam'), c = document.createElement('canvas');
+  c.width = v.videoWidth; c.height = v.videoHeight;
+  const ctx = c.getContext('2d');
+  ctx.translate(c.width, 0); ctx.scale(-1, 1);
+  ctx.drawImage(v, 0, 0);
+  return c;
+}
+
+// วาดรูปให้เต็มช่อง (ครอปส่วนเกิน ไม่ยืด)
+function drawCover(ctx, img, x, y, w, h) {
+  const r = Math.max(w / img.width, h / img.height);
+  const sw = w / r, sh = h / r;
+  ctx.drawImage(img, (img.width - sw) / 2, (img.height - sh) / 2, sw, sh, x, y, w, h);
+}
+
+// รวมรูปทั้งหมดลงกรอบ
+async function compose(shots, key) {
+  const L = LAYOUTS[key], c = document.createElement('canvas');
+  c.width = L.w; c.height = L.h;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, L.w, L.h);
+  shots.forEach((s, i) => drawCover(ctx, s, ...L.slots[i]));
+  try {
+    const f = new Image(); f.src = L.frame;
+    await f.decode();
+    ctx.drawImage(f, 0, 0, L.w, L.h);
+  } catch {
+    // ยังไม่มีไฟล์กรอบ → เขียนชื่องานและวันที่ที่แถบล่างแทน
+    const bottom = Math.max(...L.slots.map(s => s[1] + s[3]));
+    const mid = bottom + (L.h - bottom) / 2;
+    ctx.fillStyle = '#222'; ctx.textAlign = 'center';
+    ctx.font = `bold ${Math.round(L.w / 10)}px sans-serif`;
+    ctx.fillText('Fast image', L.w / 2, mid);
+    ctx.font = `${Math.round(L.w / 22)}px sans-serif`;
+    ctx.fillText(new Date().toLocaleDateString('th-TH'), L.w / 2, mid + L.w / 12);
+  }
+  return c;
+}
+
+// เริ่มถ่ายตามแบบที่เลือก
+async function start(key) {
+  shotsN = key;
+  const n = LAYOUTS[key].slots.length;
+  try { await openCam(); }
+  catch (e) { alert('เปิดกล้องไม่ได้: ' + e.message); return; }
+  show('s-shoot');
+  const shots = [];
+  for (let i = 0; i < n; i++) {
+    $('progress').textContent = `รูปที่ ${i + 1} / ${n}`;
+    await countdown(3);
+    shots.push(snap()); flash();
+    await sleep(800);
+  }
+  const canvas = await compose(shots, key);
+  $('preview').src = canvas.toDataURL('image/jpeg', 0.85);
+  show('s-preview');
+}
+
+// อัปโหลดไป Apps Script แล้วแสดง QR
+async function confirmPhoto() {
+  show('s-qr');
+  $('retry').hidden = true;
+  $('qr').style.visibility = 'hidden';
+  $('status').textContent = 'กำลังสร้าง QR...';
+  try {
+    const res = await fetch(GAS_URL, {
+      method: 'POST',
+      body: JSON.stringify({ image: $('preview').src })
+    }).then(r => r.json());
+    console.log('fileId:', res.id);
+    const viewUrl = location.href.replace(/[^/]*$/, '') + 'view.html?id=' + res.id;
+    console.log('viewUrl:', viewUrl);
+    $('qr').src = 'https://api.qrserver.com/v1/create-qr-code/?size=400x400&data='
+                  + encodeURIComponent(viewUrl);
+    $('qr').style.visibility = 'visible';
+    $('status').textContent = 'เสร็จแล้ว! 🎉';
+    qrTimer = setTimeout(reset, 60000);   // QR หายเองใน 60 วินาที
+  } catch (e) {
+    console.error(e);
+    $('status').textContent = 'อัปโหลดไม่สำเร็จ ลองใหม่อีกครั้ง';
+    $('retry').hidden = false;
+  }
+}
+
+function reset() {
+  clearTimeout(qrTimer);
+  $('qr').src = '';
+  show('s-start');
+}
+</script>
+</body>
+</html>
