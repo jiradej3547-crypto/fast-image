@@ -32,12 +32,32 @@
   #preview{max-width:92%;max-height:62vh;border-radius:4px;box-shadow:0 6px 20px #000a}
   #qr{width:260px;height:260px;background:#fff;padding:10px;border-radius:12px}
   .hint{color:#aaa;font-size:15px;margin:0}
+
+  /* หน้าใส่รหัส */
+  #dots{display:flex;gap:16px;margin:8px 0 4px}
+  #dots span{width:18px;height:18px;border-radius:50%;border:2px solid #888}
+  #dots span.on{background:#fff;border-color:#fff}
+  #dots.err{animation:shake .35s}
+  @keyframes shake{25%{transform:translateX(-10px)}75%{transform:translateX(10px)}}
+  .keypad{display:grid;grid-template-columns:repeat(3,76px);gap:14px}
+  .keypad button{width:76px;height:76px;border-radius:50%;background:#2a2a2e;font-size:28px;padding:0}
+  .keypad button:active{background:#444}
+  .keypad .blank{visibility:hidden}
 </style>
 </head>
 <body>
 
+<!-- หน้าใส่รหัส -->
+<section id="s-lock" class="screen">
+  <h1>🔒 Fast image</h1>
+  <p>ใส่รหัสเพื่อเข้าใช้งาน</p>
+  <div id="dots"><span></span><span></span><span></span><span></span></div>
+  <p class="hint" id="lockMsg">&nbsp;</p>
+  <div class="keypad" id="keypad"></div>
+</section>
+
 <!-- หน้าแรก: เลือกกรอบ -->
-<section id="s-start" class="screen active">
+<section id="s-start" class="screen">
   <h1>📸 Fast image</h1>
   <p>เลือกแบบกรอบ</p>
   <div class="grid" id="choices"></div>
@@ -78,7 +98,7 @@
 
 <div id="flash"></div>
 
-<script src="common.js"></script>
+<script src="common.js?v=6"></script>
 <script>
 let stream, current, qrTimer, busy = false, lastShots = [];
 const $ = id => document.getElementById(id);
@@ -220,7 +240,51 @@ function reset() {
   show('s-start');
 }
 
+/* ---------- รหัสเข้าใช้งาน ---------- */
+// เก็บแค่ค่า hash ของรหัส ไม่เก็บรหัสตรง ๆ ในโค้ด
+const PIN_HASH = 'dd2b2ffb63cd08a949d45670209b46ee11cea027f3e28448862257c9ee3a7f80';
+const PIN_LEN = 4;
+let pin = '';
+
+async function sha256(text) {
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+  return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
+}
+function store(key, val) {
+  try { return val === undefined ? localStorage.getItem(key) : localStorage.setItem(key, val); }
+  catch { return null; }
+}
+function drawDots() {
+  [...$('dots').children].forEach((d, i) => d.classList.toggle('on', i < pin.length));
+}
+async function press(k) {
+  if (k === 'del') pin = pin.slice(0, -1);
+  else if (pin.length < PIN_LEN) pin += k;
+  drawDots();
+  if (pin.length === PIN_LEN) {
+    if (await sha256('fastimage:' + pin) === PIN_HASH) {
+      store('fi_unlock', PIN_HASH);       // จำไว้ เครื่องนี้ไม่ต้องใส่ซ้ำ
+      show('s-start');
+    } else {
+      $('dots').classList.add('err');
+      $('lockMsg').textContent = 'รหัสไม่ถูกต้อง';
+      setTimeout(() => { $('dots').classList.remove('err'); pin = ''; drawDots(); }, 400);
+    }
+  }
+}
+function buildKeypad() {
+  ['1','2','3','4','5','6','7','8','9','','0','del'].forEach(k => {
+    const b = document.createElement('button');
+    if (!k) b.className = 'blank';
+    b.textContent = k === 'del' ? '⌫' : k;
+    b.onclick = () => k && press(k);
+    $('keypad').append(b);
+  });
+}
+
 buildChoices();
+buildKeypad();
+show(store('fi_unlock') === PIN_HASH ? 's-start' : 's-lock');
 </script>
 </body>
 </html>
