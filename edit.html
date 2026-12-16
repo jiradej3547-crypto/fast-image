@@ -56,13 +56,27 @@ const L = LAYOUTS[params.get('l')];
 const style = { ...DEFAULT_STYLE };
 let shots = [], renderP = Promise.resolve();
 
-// ดึงรูปจาก Apps Script (ได้ data URL กลับมา จึงแต่งและบันทึกได้)
+// ดึงรูปมาแต่ง: ลอง Apps Script (doGet) ก่อน ถ้ายังไม่มี ลองโหลดจาก Drive โดยตรงแบบ CORS
 async function loadPhoto() {
-  const res = await fetch(`${GAS_URL}?id=${encodeURIComponent(id)}`).then(r => r.json());
-  if (!res.image) throw new Error(res.error || 'ไม่พบรูป');
+  try {
+    const res = await fetch(`${GAS_URL}?id=${encodeURIComponent(id)}`).then(r => r.json());
+    if (!res.image) throw new Error(res.error || 'ไม่พบรูป');
+    const img = new Image();
+    img.src = res.image;
+    await img.decode();
+    return img;
+  } catch (e) {
+    console.warn('Apps Script doGet ใช้ไม่ได้ ลองโหลดจาก Drive โดยตรง', e);
+  }
   const img = new Image();
-  img.src = res.image;
+  img.crossOrigin = 'anonymous';
+  img.src = 'https://lh3.googleusercontent.com/d/' + encodeURIComponent(id);
   await img.decode();
+  // เช็กว่าเอาไปแต่งแล้วบันทึกได้จริง (ถ้าไม่ได้ จะ error แล้วไปใช้แบบกดค้างบันทึก)
+  const t = document.createElement('canvas');
+  t.width = t.height = 1;
+  t.getContext('2d').drawImage(img, 0, 0);
+  t.toDataURL();
   return img;
 }
 
