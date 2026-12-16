@@ -37,7 +37,26 @@
   .sw.on{border-color:#fff;box-shadow:0 0 0 3px #e63946}
   .sw.auto{background:conic-gradient(#5a4214 0 50%,#e6c46a 0)}
   .sw.custom{background:conic-gradient(#ff5f5f,#ffd65f,#5fff8f,#5fc8ff,#a45fff,#ff5f5f)}
-  .sw.custom input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}
+  .sw.custom.picked{box-shadow:0 0 0 3px #e63946,inset 0 0 0 5px #1d1d21}
+
+  /* วงล้อเลือกสี */
+  .sheet-bg{position:fixed;inset:0;background:#0002;display:none;z-index:20}
+  .sheet{position:fixed;left:0;right:0;bottom:0;z-index:21;background:#1d1d21;border-radius:22px 22px 0 0;
+         padding:18px 20px calc(18px + env(safe-area-inset-bottom));transform:translateY(105%);transition:transform .25s;
+         display:flex;flex-direction:column;align-items:center;gap:16px;max-width:520px;margin:0 auto}
+  .sheet.open{transform:none}
+  .sheet h3{margin:0;font-size:16px}
+  .wheel{position:relative;width:260px;height:260px;touch-action:none}
+  .wheel canvas{width:100%;height:100%;border-radius:50%;display:block}
+  .knob{position:absolute;width:30px;height:30px;margin:-15px 0 0 -15px;border-radius:50%;border:3px solid #fff;
+        box-shadow:0 0 0 1px #0006,0 2px 8px #0008;pointer-events:none}
+  .bright{width:260px;height:30px;border-radius:15px;position:relative;touch-action:none}
+  .bright .knob{top:50%}
+  .pick-row{display:flex;align-items:center;gap:12px;font-size:15px;color:#ccc}
+  .chip{width:34px;height:34px;border-radius:50%;border:2px solid #fff}
+  .sheet .btns{display:flex;gap:12px;width:100%}
+  .sheet .btns button{flex:1;font-size:17px;font-weight:600;padding:14px;border:0;border-radius:14px;color:#fff;cursor:pointer}
+  .sheet .cancel{background:#333}.sheet .ok{background:#e63946}
   .sw .tag{position:absolute;bottom:-20px;left:50%;transform:translateX(-50%);font-size:11px;color:#8a8a92;white-space:nowrap}
 
   .toggle{display:flex;justify-content:space-between;align-items:center;font-size:15px;font-weight:600}
@@ -94,6 +113,15 @@
 </div>
 <div id="toast">บันทึกแล้ว ✓</div>
 
+<div class="sheet-bg" id="sheetBg"></div>
+<div class="sheet" id="sheet">
+  <h3 id="sheetTitle">เลือกสี</h3>
+  <div class="wheel" id="wheel"><canvas id="wheelCv"></canvas><div class="knob" id="wKnob"></div></div>
+  <div class="bright" id="bright"><div class="knob" id="bKnob"></div></div>
+  <div class="pick-row"><span class="chip" id="chip"></span><span id="hex">#ffffff</span></div>
+  <div class="btns"><button class="cancel" id="pCancel">ยกเลิก</button><button class="ok" id="pOk">ตกลง</button></div>
+</div>
+
 <script src="common.js?v=7"></script>
 <script>
 const $ = id => document.getElementById(id);
@@ -103,7 +131,7 @@ const L = LAYOUTS[params.get('l')];
 const style = { ...DEFAULT_STYLE };
 const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
               (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-let shots = [], currentFile = null, renderSeq = 0;
+let shots = [];
 
 /* ---------- โหลดรูป ---------- */
 // ลอง Apps Script (doGet) ก่อน ถ้ายังไม่มี ลองโหลดจาก Drive โดยตรงแบบ CORS
@@ -137,13 +165,16 @@ function dataURLtoFile(url, name) {
   return new File([arr], name, { type: 'image/jpeg' });
 }
 
+let rendering = false, pending = false, currentURL = null;
 async function render() {
-  const seq = ++renderSeq;
-  const url = await renderFrame(L, shots, style, 0.92);
-  if (seq !== renderSeq) return;                         // มีการเปลี่ยนใหม่กว่า ข้ามอันนี้
-  $('preview').src = url;
-  // เตรียมไฟล์ไว้ล่วงหน้า กดบันทึกแล้วแชร์ได้ทันที (iPhone ต้องการแบบนี้)
-  currentFile = dataURLtoFile(url, `FAST_Picture_${Date.now()}.jpg`);
+  if (rendering) { pending = true; return; }           // กำลังวาดอยู่ → วาดรอบใหม่ทีเดียวตอนเสร็จ
+  rendering = true;
+  do {
+    pending = false;
+    currentURL = await renderFrame(L, shots, style, 0.92);
+    $('preview').src = currentURL;
+  } while (pending);
+  rendering = false;
 }
 
 /* ---------- ปุ่มสี ---------- */
@@ -170,10 +201,7 @@ function makeSwatches(box, colors, onPick, getValue, labels = {}) {
   cb.className = 'sw custom';
   cb.dataset.c = 'custom';
   cb.setAttribute('aria-label', 'เลือกสีเอง');
-  const inp = document.createElement('input');
-  inp.type = 'color';
-  inp.oninput = e => onPick(e.target.value);
-  cb.append(inp);
+  cb.onclick = () => openPicker(labels.sheetTitle || 'เลือกสี', getValue(), onPick);
   addTag(cb, labels.custom);
   box.append(cb);
 
@@ -185,7 +213,9 @@ function makeSwatches(box, colors, onPick, getValue, labels = {}) {
       b.classList.toggle('on', on);
       if (on) hit = true;
     });
-    if (!hit) cb.classList.add('on');
+    // ถ้าเป็นสีที่เลือกเอง ให้ปุ่มแสดงสีนั้น
+    if (!hit && v !== 'auto') { cb.classList.add('on', 'picked'); cb.style.background = v; }
+    else { cb.classList.remove('picked'); cb.style.background = ''; }
   };
   mark();
   return mark;
@@ -194,13 +224,107 @@ function makeSwatches(box, colors, onPick, getValue, labels = {}) {
 let markBg, markTitle;
 function buildEditor() {
   markBg = makeSwatches($('bgSwatches'), COLORS,
-    c => { style.bg = c; markBg(); render(); }, () => style.bg);
+    c => { style.bg = c; markBg(); render(); }, () => style.bg,
+    { sheetTitle: 'เลือกสีกรอบ' });
   markTitle = makeSwatches($('titleSwatches'), TITLE_COLORS,
     c => { style.title = c; markTitle(); render(); }, () => style.title,
-    { auto: 'อัตโนมัติ', custom: 'เลือกเอง' });
+    { auto: 'อัตโนมัติ', custom: 'เลือกเอง', sheetTitle: 'เลือกสีตัวหนังสือ' });
   $('showDate').checked = style.date;
   $('showDate').onchange = e => { style.date = e.target.checked; render(); };
 }
+
+/* ---------- วงล้อเลือกสี ---------- */
+const hsv = { h: 0, s: 0, v: 1 };
+let pickCb = null, pickStart = null;
+
+function hsvToHex(h, s, v) {
+  const f = n => { const k = (n + h / 60) % 6; return v - v * s * Math.max(0, Math.min(k, 4 - k, 1)); };
+  return '#' + [f(5), f(3), f(1)].map(x => Math.round(x * 255).toString(16).padStart(2, '0')).join('');
+}
+function hexToHsv(hex) {
+  const n = parseInt(hex.slice(1), 16);
+  const r = (n >> 16) / 255, g = ((n >> 8) & 255) / 255, b = (n & 255) / 255;
+  const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn;
+  let h = 0;
+  if (d) h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return { h: (h * 60 + 360) % 360, s: mx ? d / mx : 0, v: mx };
+}
+
+let wheelDrawn = false;
+function drawWheel() {
+  const cv = $('wheelCv'), D = Math.round(260 * (devicePixelRatio || 1));
+  cv.width = cv.height = D;
+  const ctx = cv.getContext('2d'), img = ctx.createImageData(D, D), R = D / 2;
+  for (let y = 0; y < D; y++) for (let x = 0; x < D; x++) {
+    const dx = x - R, dy = y - R, r = Math.hypot(dx, dy) / R;
+    if (r > 1) continue;
+    const hex = hsvToHex((Math.atan2(dy, dx) * 180 / Math.PI + 360) % 360, r, 1);
+    const n = parseInt(hex.slice(1), 16), i = (y * D + x) * 4;
+    img.data[i] = n >> 16; img.data[i + 1] = (n >> 8) & 255; img.data[i + 2] = n & 255; img.data[i + 3] = 255;
+  }
+  ctx.putImageData(img, 0, 0);
+  wheelDrawn = true;
+}
+
+function updatePicker(apply = true) {
+  const hex = hsvToHex(hsv.h, hsv.s, hsv.v);
+  const a = hsv.h * Math.PI / 180, r = hsv.s * 130;
+  $('wKnob').style.left = (130 + Math.cos(a) * r) + 'px';
+  $('wKnob').style.top = (130 + Math.sin(a) * r) + 'px';
+  $('wKnob').style.background = hsvToHex(hsv.h, hsv.s, 1);
+  $('wheelCv').style.filter = `brightness(${0.25 + hsv.v * 0.75})`;
+  $('bright').style.background = `linear-gradient(90deg,#000,${hsvToHex(hsv.h, hsv.s, 1)})`;
+  $('bKnob').style.left = (15 + hsv.v * 230) + 'px';
+  $('bKnob').style.background = hex;
+  $('chip').style.background = hex;
+  $('hex').textContent = hex.toUpperCase();
+  if (apply && pickCb) pickCb(hex);                      // รูปตัวอย่างเปลี่ยนตามทันที
+}
+
+function drag(el, onMove) {
+  el.addEventListener('pointerdown', e => {
+    el.setPointerCapture(e.pointerId);
+    onMove(e);
+    const mv = ev => onMove(ev);
+    const up = () => { el.removeEventListener('pointermove', mv); el.removeEventListener('pointerup', up); el.removeEventListener('pointercancel', up); };
+    el.addEventListener('pointermove', mv);
+    el.addEventListener('pointerup', up);
+    el.addEventListener('pointercancel', up);
+  });
+}
+drag($('wheel'), e => {
+  const b = $('wheel').getBoundingClientRect();
+  const dx = e.clientX - b.left - b.width / 2, dy = e.clientY - b.top - b.height / 2;
+  hsv.h = (Math.atan2(dy, dx) * 180 / Math.PI + 360) % 360;
+  hsv.s = Math.min(1, Math.hypot(dx, dy) / (b.width / 2));
+  if (hsv.v < 0.15) hsv.v = 1;                           // ถ้ามืดสนิทอยู่ ให้สว่างขึ้นเพื่อเห็นสี
+  updatePicker();
+});
+drag($('bright'), e => {
+  const b = $('bright').getBoundingClientRect();
+  hsv.v = Math.max(0, Math.min(1, (e.clientX - b.left - 15) / (b.width - 30)));
+  updatePicker();
+});
+
+function openPicker(title, current, cb) {
+  if (!wheelDrawn) drawWheel();
+  pickStart = current; pickCb = null;
+  Object.assign(hsv, hexToHsv(current && current !== 'auto' ? current : '#e6c46a'));
+  updatePicker(false);
+  pickCb = cb;
+  $('sheetTitle').textContent = title;
+  $('sheetBg').style.display = 'block';
+  requestAnimationFrame(() => $('sheet').classList.add('open'));
+}
+function closePicker(keep) {
+  if (!keep && pickCb) pickCb(pickStart);               // ยกเลิก → กลับเป็นสีเดิม
+  pickCb = null;
+  $('sheet').classList.remove('open');
+  $('sheetBg').style.display = 'none';
+}
+$('pOk').onclick = () => closePicker(true);
+$('pCancel').onclick = () => closePicker(false);
+$('sheetBg').onclick = () => closePicker(false);
 
 /* ---------- บันทึก ---------- */
 function toast(text) {
@@ -210,8 +334,9 @@ function toast(text) {
 }
 
 $('save').onclick = async () => {
-  const file = currentFile;
-  if (!file) return;
+  if (!currentURL) return;
+  // สร้างไฟล์ทันทีตอนกด (ไม่มีการรอ) — iPhone ต้องการแบบนี้ถึงจะเปิดเมนูแชร์ได้
+  const file = dataURLtoFile(currentURL, `FAST_Picture_${Date.now()}.jpg`);
   // iPhone/iPad: เมนูแชร์ → "บันทึกรูปภาพ"
   if (isIOS && navigator.canShare && navigator.canShare({ files: [file] })) {
     try { await navigator.share({ files: [file] }); return; }
