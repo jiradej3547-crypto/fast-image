@@ -3,13 +3,18 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Fast image</title>
+<title>FAST Picture</title>
+<link rel="icon" href="fasty.png">
+<link rel="apple-touch-icon" href="fasty.png">
 <style>
   *{box-sizing:border-box}
   body{margin:0;background:#111;color:#fff;font-family:sans-serif;text-align:center}
   .screen{display:none;min-height:100vh;min-height:100dvh;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:16px}
   .screen.active{display:flex}
   h1{margin:0}
+  .brand{display:flex;align-items:center;justify-content:center;gap:12px}
+  .mascot{width:64px;height:64px;border-radius:50%}
+  .mascot.big{width:110px;height:110px}
   button{font-size:20px;padding:14px 28px;border:0;border-radius:14px;background:#e63946;color:#fff;cursor:pointer}
   button.ghost{background:#333}
   .row{display:flex;gap:12px;flex-wrap:wrap;justify-content:center}
@@ -49,7 +54,8 @@
 
 <!-- หน้าใส่รหัส -->
 <section id="s-lock" class="screen">
-  <h1>🔒 Fast image</h1>
+  <img src="fasty.png" class="mascot big" alt="Fasty">
+  <h1>FAST Picture</h1>
   <p>ใส่รหัสเพื่อเข้าใช้งาน</p>
   <div id="dots"><span></span><span></span><span></span><span></span></div>
   <p class="hint" id="lockMsg">&nbsp;</p>
@@ -58,7 +64,7 @@
 
 <!-- หน้าแรก: เลือกกรอบ -->
 <section id="s-start" class="screen">
-  <h1>📸 Fast image</h1>
+  <h1 class="brand"><img src="fasty.png" class="mascot" alt="Fasty">FAST Picture</h1>
   <p>เลือกแบบกรอบ</p>
   <div class="grid" id="choices"></div>
 </section>
@@ -98,7 +104,7 @@
 
 <div id="flash"></div>
 
-<script src="common.js?v=6"></script>
+<script src="common.js?v=7"></script>
 <script>
 let stream, current, qrTimer, busy = false, lastShots = [];
 const $ = id => document.getElementById(id);

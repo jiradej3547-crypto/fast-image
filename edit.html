@@ -4,14 +4,17 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#121212">
-<title>Fast image – แต่งรูปของคุณ</title>
+<title>FAST Picture – แต่งรูปของคุณ</title>
+<link rel="icon" href="fasty.png">
+<link rel="apple-touch-icon" href="fasty.png">
 <style>
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   body{margin:0;background:radial-gradient(circle at 50% 0,#2a2a2e,#121212 60%);color:#fff;
        font-family:-apple-system,"Segoe UI",Roboto,"Noto Sans Thai",sans-serif;min-height:100vh}
   main{max-width:520px;margin:0 auto;padding:16px 16px calc(120px + env(safe-area-inset-bottom))}
   header{text-align:center;margin:4px 0 14px}
-  header h1{font-size:20px;margin:0;font-weight:700;letter-spacing:.3px}
+  header h1{font-size:20px;margin:0;font-weight:700;letter-spacing:.3px;display:flex;align-items:center;justify-content:center;gap:10px}
+  .mascot{width:44px;height:44px;border-radius:50%}
   header p{margin:4px 0 0;color:#9a9aa2;font-size:14px}
 
   .stage{display:flex;justify-content:center;align-items:center;min-height:200px}
@@ -59,7 +62,7 @@
 <body>
 <main>
   <header>
-    <h1>📸 Fast image</h1>
+    <h1 class="brand"><img src="fasty.png" class="mascot" alt="Fasty">FAST Picture</h1>
     <p id="msg">กำลังโหลดรูป...</p>
   </header>
 
@@ -91,7 +94,7 @@
 </div>
 <div id="toast">บันทึกแล้ว ✓</div>
 
-<script src="common.js?v=6"></script>
+<script src="common.js?v=7"></script>
 <script>
 const $ = id => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -140,7 +143,7 @@ async function render() {
   if (seq !== renderSeq) return;                         // มีการเปลี่ยนใหม่กว่า ข้ามอันนี้
   $('preview').src = url;
   // เตรียมไฟล์ไว้ล่วงหน้า กดบันทึกแล้วแชร์ได้ทันที (iPhone ต้องการแบบนี้)
-  currentFile = dataURLtoFile(url, `fastimage_${Date.now()}.jpg`);
+  currentFile = dataURLtoFile(url, `FAST_Picture_${Date.now()}.jpg`);
 }
 
 /* ---------- ปุ่มสี ---------- */

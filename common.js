@@ -1,4 +1,4 @@
-// ===== Fast image — โค้ดที่ใช้ร่วมกันระหว่างหน้าตู้ (index.html) และหน้าแต่งรูป (edit.html) =====
+// ===== FAST Picture — โค้ดที่ใช้ร่วมกันระหว่างหน้าตู้ (index.html) และหน้าแต่งรูป (edit.html) =====
 
 const GAS_URL = 'https://script.google.com/macros/s/AKfycbz2eDdOCS_VSONme3t59YRA-8NSZoUoM02oa4F0QJqHG4-xydAVtESVkC8iM2rElMNV/exec';
 
