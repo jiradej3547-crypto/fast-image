@@ -384,26 +384,7 @@ function fallback(err) {
   $('msg').textContent = 'Styling is unavailable right now. Long-press the photo to save it.';
 }
 
-/* ---------- หมดอายุ 30 นาที ---------- */
-const EXPIRE_MIN = 30;
-const takenAt = Number(params.get('t')) || 0;
-function minutesLeft() { return takenAt ? Math.ceil((takenAt + EXPIRE_MIN * 60000 - Date.now()) / 60000) : null; }
-function updateExpire() {
-  const m = minutesLeft();
-  if (m === null) return;
-  $('expire').textContent = m > 0
-    ? `⏳ Please save your photo within 30 minutes. After that, it will be deleted. (${m} min left)`
-    : '⌛ Time is up — this photo may be deleted soon. Save it now!';
-}
-
 (async () => {
-  if (takenAt && minutesLeft() <= -5) {             // เกินเวลาไปแล้ว (เผื่อ 5 นาที)
-    $('spinner').style.display = 'none';
-    $('msg').textContent = 'This photo has expired and was deleted.';
-    return;
-  }
-  updateExpire();
-  setInterval(updateExpire, 15000);
   if (!id || !L) { $('spinner').style.display = 'none'; $('msg').textContent = 'Invalid link'; return; }
   $('save').textContent = isIOS ? 'Save / Share photo' : 'Save photo';
   $('hint').textContent = isIOS
