@@ -19,8 +19,9 @@
   .brand{display:flex;align-items:center;justify-content:center;gap:12px}
   .mascot{width:64px;height:auto}
   .mascot.big{width:130px}
-  #fsBtn{position:fixed;top:calc(10px + env(safe-area-inset-top));right:10px;z-index:30;font-size:15px;padding:9px 14px;
-         border-radius:12px;background:#ffffff1a;border:1px solid #ffffff33;backdrop-filter:blur(6px)}
+  #fsBtn{position:fixed;top:calc(8px + env(safe-area-inset-top));right:8px;z-index:30;width:34px;height:34px;padding:0;
+         font-size:17px;line-height:34px;border-radius:10px;background:transparent;border:0;color:#fff;opacity:.28;transition:opacity .2s}
+  #fsBtn:hover,#fsBtn:active{opacity:.8}
   button{font-size:20px;padding:14px 28px;border:0;border-radius:14px;background:#e63946;color:#fff;cursor:pointer}
   button.ghost{background:#333}
   .row{display:flex;gap:12px;flex-wrap:wrap;justify-content:center}
@@ -117,15 +118,18 @@
 </section>
 
 <div id="flash"></div>
-<button id="fsBtn" hidden>⛶ Fullscreen</button>
+<button id="fsBtn" hidden aria-label="Fullscreen" title="Fullscreen">⛶</button>
 
-<script src="common.js?v=9"></script>
+<script src="common.js?v=10"></script>
 <script>
 let stream, current, qrTimer, busy = false, lastShots = [];
 const $ = id => document.getElementById(id);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const show = id => document.querySelectorAll('.screen')
-  .forEach(s => s.classList.toggle('active', s.id === id));
+function show(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.toggle('active', s.id === id));
+  const fb = document.getElementById('fsBtn');        // ปุ่มเต็มจอ: แสดงเฉพาะหน้าเลือกกรอบ
+  if (fb) fb.hidden = !(id === 's-start' && (document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen));
+}
 
 /* ---------- หน้าเลือกกรอบ ---------- */
 
@@ -356,9 +360,8 @@ function toggleFullscreen() {
   if (isFs()) (document.exitFullscreen || document.webkitExitFullscreen).call(document);
   else (root.requestFullscreen || root.webkitRequestFullscreen).call(root);
 }
-function syncFs() { $('fsBtn').textContent = isFs() ? '✕ Exit fullscreen' : '⛶ Fullscreen'; }
+function syncFs() { $('fsBtn').textContent = isFs() ? '✕' : '⛶'; }
 if (fsSupported) {
-  $('fsBtn').hidden = false;
   $('fsBtn').onclick = toggleFullscreen;
   document.addEventListener('fullscreenchange', syncFs);
   document.addEventListener('webkitfullscreenchange', syncFs);
