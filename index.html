@@ -275,8 +275,7 @@ async function confirmPhoto() {
     const res = await fetch(GAS_URL, {
       method: 'POST',
       // อัปโหลดแค่รูปที่ถ่ายเรียงเป็นแถว — มือถือคนสแกนจะประกอบกรอบเอง
-      // base/layout/t ส่งไปให้ Apps Script สร้าง QR เก็บในโฟลเดอร์ย่อยได้ (ถ้าอัปเดตสคริปต์แล้ว)
-      body: JSON.stringify({ image: makeSheet(lastShots), base, layout: current, t })
+      body: JSON.stringify({ image: makeSheet(lastShots) })
     }).then(r => r.json());
     const editUrl = `${base}edit.html?id=${res.id}&l=${current}&t=${t}`;
     console.log('editUrl:', editUrl);
