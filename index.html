@@ -28,22 +28,10 @@
   #thumbs canvas{height:50px;border-radius:4px;border:2px solid #fff}
   #flash{position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none;transition:opacity .25s}
 
-  /* หน้าตกแต่ง */
-  #s-edit{justify-content:flex-start}
-  #preview{max-width:92%;max-height:48vh;border-radius:4px;box-shadow:0 6px 20px #000a}
-  .panel{width:100%;max-width:480px;background:#1c1c1c;border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:12px}
-  .panel .label{font-size:14px;color:#aaa;text-align:left}
-  .swatches{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}
-  .sw{width:40px;height:40px;border-radius:50%;padding:0;border:3px solid #444}
-  .sw.on{border-color:#fff;box-shadow:0 0 0 3px #e63946}
-  .opts{display:flex;gap:12px;align-items:center;justify-content:center;flex-wrap:wrap;font-size:16px}
-  .opts label{display:flex;gap:8px;align-items:center}
-  input[type=color]{width:44px;height:36px;border:0;background:none;padding:0}
-  #caption{width:100%;font-size:18px;padding:10px 12px;border-radius:10px;border:1px solid #444;background:#111;color:#fff;text-align:center}
-  input[type=checkbox]{width:22px;height:22px}
-
-  /* หน้า QR */
+  /* หน้าดูตัวอย่าง / QR */
+  #preview{max-width:92%;max-height:62vh;border-radius:4px;box-shadow:0 6px 20px #000a}
   #qr{width:260px;height:260px;background:#fff;padding:10px;border-radius:12px}
+  .hint{color:#aaa;font-size:15px;margin:0}
 </style>
 </head>
 <body>
@@ -69,22 +57,12 @@
   </div>
 </section>
 
-<!-- หน้าตกแต่ง -->
-<section id="s-edit" class="screen">
+<!-- หน้าดูตัวอย่าง -->
+<section id="s-preview" class="screen">
   <img id="preview">
-  <div class="panel">
-    <div class="label">สีกรอบ</div>
-    <div class="swatches" id="swatches"></div>
-    <div class="opts">
-      <label>สีเอง <input type="color" id="customColor" value="#ffffff"></label>
-      <label><input type="checkbox" id="showDate" checked> แสดงวันที่</label>
-    </div>
-    <div class="label">ข้อความใต้รูป</div>
-    <input id="caption" maxlength="30" value="Fast image">
-  </div>
   <div class="row">
     <button class="ghost" onclick="goShoot(current)">ถ่ายใหม่</button>
-    <button onclick="confirmPhoto()">สร้าง QR</button>
+    <button onclick="confirmPhoto()">ใช้รูปนี้</button>
   </div>
 </section>
 
@@ -92,121 +70,21 @@
 <section id="s-qr" class="screen">
   <p id="status"></p>
   <img id="qr">
-  <p>สแกนเพื่อบันทึกรูป</p>
+  <p>สแกนเพื่อแต่งสีกรอบและบันทึกรูป</p>
+  <p class="hint">เลือกสีและข้อความได้ในมือถือของคุณเอง</p>
   <button id="retry" class="ghost" onclick="confirmPhoto()" hidden>ลองอัปโหลดใหม่</button>
   <button onclick="reset()">เสร็จแล้ว</button>
 </section>
 
 <div id="flash"></div>
 
+<script src="common.js"></script>
 <script>
-const GAS_URL = 'https://script.google.com/macros/s/AKfycbz2eDdOCS_VSONme3t59YRA-8NSZoUoM02oa4F0QJqHG4-xydAVtESVkC8iM2rElMNV/exec';
-
-/* ---------- แบบกรอบ (ขอบแคบแบบตู้จริง, ทุกช่องจัตุรัส) ---------- */
-const M = 28;   // ขอบรอบนอก
-const G = 16;   // ช่องว่างระหว่างรูป
-
-function makeLayout(name, cols, rows, S, frame) {
-  const w = 2 * M + cols * S + (cols - 1) * G;
-  const band = Math.round(Math.max(150, w * 0.14));        // แถบล่างใส่ข้อความ
-  const h = M + rows * S + (rows - 1) * G + band;
-  const slots = [];
-  for (let r = 0; r < rows; r++)
-    for (let c = 0; c < cols; c++)
-      slots.push([M + c * (S + G), M + r * (S + G), S, S]);
-  return { name, w, h, band, frame, slots };
-}
-
-const LAYOUTS = {
-  one:    makeLayout('1 รูป',           1, 1, 1000, 'frame-one.png'),
-  two:    makeLayout('2 รูป',           1, 2,  700, 'frame-two.png'),
-  strip3: makeLayout('3 รูป (แถบ)',      1, 3,  500, 'frame-strip3.png'),
-  strip4: makeLayout('4 รูป (แถบ)',      1, 4,  500, 'frame-strip4.png'),
-  grid4:  makeLayout('4 รูป (ตาราง)',    2, 2,  540, 'frame-grid4.png'),
-  grid6:  makeLayout('6 รูป (ตาราง)',    2, 3,  480, 'frame-grid6.png'),
-};
-
-const COLORS = ['#ffffff', '#111111', '#f8c8d8', '#bfe3ff', '#c8f0d8',
-                '#f5e6c8', '#c1121f', '#1b5e3a', '#6c4ab6'];
-
-// การตกแต่ง (ค้างไว้ให้คนถัดไป)
-const style = { bg: '#ffffff', text: 'Fast image', date: true };
-
-let stream, current, qrTimer, lastShots = [], renderP = Promise.resolve(), busy = false;
+let stream, current, qrTimer, busy = false;
 const $ = id => document.getElementById(id);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const show = id => document.querySelectorAll('.screen')
   .forEach(s => s.classList.toggle('active', s.id === id));
-
-/* ---------- วาดกรอบ ---------- */
-
-// โหลดไฟล์กรอบ PNG (ถ้ามี) — เก็บไว้ไม่ต้องโหลดซ้ำ
-const frameCache = {};
-function loadFrame(L) {
-  if (!(L.frame in frameCache)) {
-    frameCache[L.frame] = new Promise(res => {
-      const i = new Image();
-      i.onload = () => res(i);
-      i.onerror = () => res(null);
-      i.src = L.frame;
-    });
-  }
-  return frameCache[L.frame];
-}
-
-// เลือกสีตัวหนังสือให้อ่านง่ายบนพื้นสีนั้น
-function textColor(hex) {
-  const n = parseInt(hex.slice(1), 16);
-  const r = n >> 16, g = (n >> 8) & 255, b = n & 255;
-  return (0.299 * r + 0.587 * g + 0.114 * b) > 150 ? '#222' : '#fff';
-}
-
-// เขียนข้อความ + วันที่ ที่แถบล่าง
-function drawBand(ctx, L, s, st) {
-  const top = (L.h - L.band) * s, bh = L.band * s, cx = L.w / 2 * s;
-  const maxW = (L.w - 2 * M) * s;
-  ctx.fillStyle = textColor(st.bg);
-  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  let fs = bh * 0.36;
-  ctx.font = `bold ${fs}px sans-serif`;
-  const tw = ctx.measureText(st.text).width;
-  if (tw > maxW) { fs *= maxW / tw; ctx.font = `bold ${fs}px sans-serif`; }
-  if (st.date) {
-    ctx.fillText(st.text, cx, top + bh * 0.40);
-    ctx.globalAlpha = 0.75;
-    ctx.font = `${bh * 0.16}px sans-serif`;
-    ctx.fillText(new Date().toLocaleDateString('th-TH'), cx, top + bh * 0.74);
-    ctx.globalAlpha = 1;
-  } else {
-    ctx.fillText(st.text, cx, top + bh * 0.5);
-  }
-}
-
-function drawCover(ctx, img, x, y, w, h) {
-  const r = Math.max(w / img.width, h / img.height);
-  const sw = w / r, sh = h / r;
-  ctx.drawImage(img, (img.width - sw) / 2, (img.height - sh) / 2, sw, sh, x, y, w, h);
-}
-
-// วาดกรอบทั้งใบ: shots = รูปที่ถ่าย (ถ้าไม่มีจะเป็นช่องเทาพร้อมเลข), s = สเกล
-async function drawFrame(ctx, L, shots, s, st) {
-  ctx.fillStyle = st.bg;
-  ctx.fillRect(0, 0, L.w * s, L.h * s);
-  L.slots.forEach(([x, y, w, h], i) => {
-    if (shots && shots[i]) {
-      drawCover(ctx, shots[i], x * s, y * s, w * s, h * s);
-    } else {
-      ctx.fillStyle = '#c9ced6';
-      ctx.fillRect(x * s, y * s, w * s, h * s);
-      ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.font = `bold ${Math.round(w * s / 3)}px sans-serif`;
-      ctx.fillText(i + 1, (x + w / 2) * s, (y + h / 2) * s);
-    }
-  });
-  const f = await loadFrame(L);
-  if (f) ctx.drawImage(f, 0, 0, L.w * s, L.h * s);   // มีไฟล์กรอบ → ใช้กรอบจริง
-  else drawBand(ctx, L, s, st);                       // ไม่มี → เขียนข้อความเอง
-}
 
 /* ---------- หน้าเลือกกรอบ ---------- */
 
@@ -219,7 +97,7 @@ function buildChoices() {
     const cv = document.createElement('canvas');
     const s = 360 / L.h;
     cv.width = Math.round(L.w * s); cv.height = 360;
-    drawFrame(cv.getContext('2d'), L, null, s, style);
+    drawFrame(cv.getContext('2d'), L, null, s, DEFAULT_STYLE);
     const label = document.createElement('div');
     label.textContent = L.name;
     card.append(cv, label);
@@ -302,49 +180,15 @@ async function shoot() {
     shots.push(s); flash(); addThumb(s);
     await sleep(900);
   }
-  lastShots = shots;
+  // คุณภาพสูงหน่อย เพราะมือถือคนสแกนจะตัดรูปแต่ละช่องออกไปแต่งใหม่
+  $('preview').src = await renderFrame(LAYOUTS[current], shots, DEFAULT_STYLE, 0.92);
   busy = false;
-  show('s-edit');
-  render();
-}
-
-/* ---------- หน้าตกแต่ง ---------- */
-
-function render() {
-  renderP = (async () => {
-    const L = LAYOUTS[current], c = document.createElement('canvas');
-    c.width = L.w; c.height = L.h;
-    await drawFrame(c.getContext('2d'), L, lastShots, 1, style);
-    $('preview').src = c.toDataURL('image/jpeg', 0.88);
-  })();
-  return renderP;
-}
-
-function setColor(hex) {
-  style.bg = hex;
-  $('customColor').value = hex;
-  document.querySelectorAll('.sw').forEach(b => b.classList.toggle('on', b.dataset.c === hex));
-  render();
-}
-
-function buildEditor() {
-  COLORS.forEach(c => {
-    const b = document.createElement('button');
-    b.className = 'sw'; b.dataset.c = c; b.style.background = c;
-    b.onclick = () => setColor(c);
-    $('swatches').append(b);
-  });
-  $('customColor').oninput = e => setColor(e.target.value);
-  $('caption').oninput = e => { style.text = e.target.value; render(); };
-  $('showDate').onchange = e => { style.date = e.target.checked; render(); };
-  setColor(style.bg);
+  show('s-preview');
 }
 
 /* ---------- อัปโหลด + QR ---------- */
 
 async function confirmPhoto() {
-  await renderP;                      // รอให้รูปที่ตกแต่งล่าสุดวาดเสร็จ
-  const image = $('preview').src;
   show('s-qr');
   $('retry').hidden = true;
   $('qr').style.visibility = 'hidden';
@@ -352,12 +196,13 @@ async function confirmPhoto() {
   try {
     const res = await fetch(GAS_URL, {
       method: 'POST',
-      body: JSON.stringify({ image })
+      body: JSON.stringify({ image: $('preview').src })
     }).then(r => r.json());
-    const viewUrl = location.href.replace(/[^/]*$/, '') + 'view.html?id=' + res.id;
-    console.log('viewUrl:', viewUrl);
+    const base = location.href.replace(/[?#].*$/, '').replace(/[^/]*$/, '');
+    const editUrl = `${base}edit.html?id=${res.id}&l=${current}`;
+    console.log('editUrl:', editUrl);
     $('qr').src = 'https://api.qrserver.com/v1/create-qr-code/?size=400x400&data='
-                  + encodeURIComponent(viewUrl);
+                  + encodeURIComponent(editUrl);
     $('qr').style.visibility = 'visible';
     $('status').textContent = 'เสร็จแล้ว! 🎉';
     qrTimer = setTimeout(reset, 60000);
@@ -375,7 +220,6 @@ function reset() {
 }
 
 buildChoices();
-buildEditor();
 </script>
 </body>
 </html>
