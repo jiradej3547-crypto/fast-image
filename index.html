@@ -80,7 +80,7 @@
 
 <script src="common.js"></script>
 <script>
-let stream, current, qrTimer, busy = false;
+let stream, current, qrTimer, busy = false, lastShots = [];
 const $ = id => document.getElementById(id);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const show = id => document.querySelectorAll('.screen')
@@ -180,8 +180,8 @@ async function shoot() {
     shots.push(s); flash(); addThumb(s);
     await sleep(900);
   }
-  // คุณภาพสูงหน่อย เพราะมือถือคนสแกนจะตัดรูปแต่ละช่องออกไปแต่งใหม่
-  $('preview').src = await renderFrame(LAYOUTS[current], shots, DEFAULT_STYLE, 0.92);
+  lastShots = shots;
+  $('preview').src = await renderFrame(LAYOUTS[current], shots, DEFAULT_STYLE, 0.85);
   busy = false;
   show('s-preview');
 }
@@ -196,7 +196,8 @@ async function confirmPhoto() {
   try {
     const res = await fetch(GAS_URL, {
       method: 'POST',
-      body: JSON.stringify({ image: $('preview').src })
+      // อัปโหลดแค่รูปที่ถ่ายเรียงเป็นแถว — มือถือคนสแกนจะประกอบกรอบเอง
+      body: JSON.stringify({ image: makeSheet(lastShots) })
     }).then(r => r.json());
     const base = location.href.replace(/[?#].*$/, '').replace(/[^/]*$/, '');
     const editUrl = `${base}edit.html?id=${res.id}&l=${current}`;

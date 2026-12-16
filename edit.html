@@ -2,50 +2,94 @@
 <html lang="th">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#121212">
 <title>Fast image – แต่งรูปของคุณ</title>
 <style>
-  *{box-sizing:border-box}
-  body{margin:0;background:#111;color:#fff;font-family:sans-serif;text-align:center}
-  main{min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;align-items:center;gap:14px;padding:16px}
-  h1{margin:4px 0 0;font-size:22px}
-  #msg{color:#aaa}
-  #preview{max-width:92%;max-height:52vh;border-radius:4px;box-shadow:0 6px 20px #000a;display:none}
-  .panel{width:100%;max-width:480px;background:#1c1c1c;border-radius:16px;padding:14px;display:none;flex-direction:column;gap:12px}
-  .label{font-size:14px;color:#aaa;text-align:left}
-  .swatches{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}
-  .sw{width:40px;height:40px;border-radius:50%;padding:0;border:3px solid #444;cursor:pointer}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{margin:0;background:radial-gradient(circle at 50% 0,#2a2a2e,#121212 60%);color:#fff;
+       font-family:-apple-system,"Segoe UI",Roboto,"Noto Sans Thai",sans-serif;min-height:100vh}
+  main{max-width:520px;margin:0 auto;padding:16px 16px calc(120px + env(safe-area-inset-bottom))}
+  header{text-align:center;margin:4px 0 14px}
+  header h1{font-size:20px;margin:0;font-weight:700;letter-spacing:.3px}
+  header p{margin:4px 0 0;color:#9a9aa2;font-size:14px}
+
+  .stage{display:flex;justify-content:center;align-items:center;min-height:200px}
+  #preview{max-width:100%;max-height:52vh;border-radius:6px;box-shadow:0 12px 32px #000c;display:none}
+  .spinner{width:34px;height:34px;border:3px solid #444;border-top-color:#e63946;border-radius:50%;
+           animation:spin .8s linear infinite;margin:20px auto}
+  @keyframes spin{to{transform:rotate(360deg)}}
+
+  .panel{margin-top:18px;background:#1d1d21;border:1px solid #2c2c31;border-radius:20px;padding:16px;display:none}
+  .sec+.sec{margin-top:16px;padding-top:16px;border-top:1px solid #2c2c31}
+  .sec h2{font-size:15px;font-weight:600;margin:0 0 12px;display:flex;justify-content:space-between;align-items:center}
+  .sec h2 small{font-weight:400;color:#8a8a92;font-size:13px}
+
+  .swatches{display:flex;gap:12px;overflow-x:auto;padding:6px 6px 10px;scroll-snap-type:x proximity;scrollbar-width:none}
+  .swatches::-webkit-scrollbar{display:none}
+  .swatches.labeled{padding-bottom:24px}
+  .sw{flex:0 0 auto;width:46px;height:46px;border-radius:50%;border:2px solid #3a3a40;padding:0;cursor:pointer;
+      scroll-snap-align:start;position:relative;transition:transform .12s}
+  .sw:active{transform:scale(.92)}
   .sw.on{border-color:#fff;box-shadow:0 0 0 3px #e63946}
-  .opts{display:flex;gap:16px;align-items:center;justify-content:center;flex-wrap:wrap;font-size:16px}
-  .opts label{display:flex;gap:8px;align-items:center}
-  input[type=color]{width:44px;height:36px;border:0;background:none;padding:0}
-  input[type=checkbox]{width:22px;height:22px}
-  #caption{width:100%;font-size:18px;padding:10px 12px;border-radius:10px;border:1px solid #444;background:#111;color:#fff;text-align:center}
-  #save{font-size:20px;padding:14px 32px;border:0;border-radius:14px;background:#e63946;color:#fff;cursor:pointer;display:none}
-  .hint{color:#888;font-size:14px;margin:0;display:none}
+  .sw.auto{background:conic-gradient(#5a4214 0 50%,#e6c46a 0)}
+  .sw.custom{background:conic-gradient(#ff5f5f,#ffd65f,#5fff8f,#5fc8ff,#a45fff,#ff5f5f)}
+  .sw.custom input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}
+  .sw .tag{position:absolute;bottom:-20px;left:50%;transform:translateX(-50%);font-size:11px;color:#8a8a92;white-space:nowrap}
+
+  .toggle{display:flex;justify-content:space-between;align-items:center;font-size:15px;font-weight:600}
+  .switch{position:relative;width:52px;height:32px;flex:0 0 auto}
+  .switch input{opacity:0;width:0;height:0}
+  .slider{position:absolute;inset:0;background:#3a3a40;border-radius:32px;transition:.2s;cursor:pointer}
+  .slider:before{content:"";position:absolute;width:26px;height:26px;left:3px;top:3px;background:#fff;border-radius:50%;transition:.2s}
+  .switch input:checked+.slider{background:#34c759}
+  .switch input:checked+.slider:before{transform:translateX(20px)}
+
+  .bar{position:fixed;left:0;right:0;bottom:0;padding:12px 16px calc(12px + env(safe-area-inset-bottom));
+       background:linear-gradient(transparent,#121212 30%);display:none;flex-direction:column;align-items:center;gap:6px}
+  #save{width:100%;max-width:488px;font-size:19px;font-weight:700;padding:16px;border:0;border-radius:16px;color:#fff;cursor:pointer;
+        background:linear-gradient(135deg,#ff4d5e,#e63946);box-shadow:0 8px 24px #e6394655}
+  #save:active{transform:scale(.98)}
+  .hint{color:#8a8a92;font-size:13px;margin:0;text-align:center}
+  #toast{position:fixed;left:50%;top:20px;transform:translate(-50%,-80px);background:#34c759;color:#fff;font-weight:600;
+         padding:10px 18px;border-radius:12px;transition:transform .25s;z-index:9}
+  #toast.show{transform:translate(-50%,0)}
 </style>
 </head>
 <body>
 <main>
-  <h1>📸 Fast image</h1>
-  <p id="msg">กำลังโหลดรูป...</p>
+  <header>
+    <h1>📸 Fast image</h1>
+    <p id="msg">กำลังโหลดรูป...</p>
+  </header>
 
-  <img id="preview" alt="รูปของคุณ">
-
-  <div class="panel" id="panel">
-    <div class="label">สีกรอบ</div>
-    <div class="swatches" id="swatches"></div>
-    <div class="opts">
-      <label>สีเอง <input type="color" id="customColor" value="#ffffff"></label>
-      <label><input type="checkbox" id="showDate" checked> แสดงวันที่</label>
-    </div>
-    <div class="label">ข้อความบนป้าย</div>
-    <input id="caption" maxlength="40">
+  <div class="stage">
+    <div class="spinner" id="spinner"></div>
+    <img id="preview" alt="รูปของคุณ">
   </div>
 
-  <button id="save" onclick="saveImage()">💾 บันทึกรูป</button>
-  <p class="hint" id="hint">หรือกดค้างที่รูปแล้วเลือก "บันทึกรูปภาพ"</p>
+  <div class="panel" id="panel">
+    <div class="sec">
+      <h2>สีกรอบ <small>เลื่อนดูเพิ่ม →</small></h2>
+      <div class="swatches" id="bgSwatches"></div>
+    </div>
+    <div class="sec">
+      <h2>สีตัวหนังสือ</h2>
+      <div class="swatches labeled" id="titleSwatches"></div>
+    </div>
+    <div class="sec">
+      <label class="toggle">ใส่วันที่
+        <span class="switch"><input type="checkbox" id="showDate"><span class="slider"></span></span>
+      </label>
+    </div>
+  </div>
 </main>
+
+<div class="bar" id="bar">
+  <button id="save">บันทึกรูป</button>
+  <p class="hint" id="hint"></p>
+</div>
+<div id="toast">บันทึกแล้ว ✓</div>
 
 <script src="common.js"></script>
 <script>
@@ -54,9 +98,12 @@ const params = new URLSearchParams(location.search);
 const id = params.get('id');
 const L = LAYOUTS[params.get('l')];
 const style = { ...DEFAULT_STYLE };
-let shots = [], renderP = Promise.resolve();
+const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
+              (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+let shots = [], currentFile = null, renderSeq = 0;
 
-// ดึงรูปมาแต่ง: ลอง Apps Script (doGet) ก่อน ถ้ายังไม่มี ลองโหลดจาก Drive โดยตรงแบบ CORS
+/* ---------- โหลดรูป ---------- */
+// ลอง Apps Script (doGet) ก่อน ถ้ายังไม่มี ลองโหลดจาก Drive โดยตรงแบบ CORS
 async function loadPhoto() {
   try {
     const res = await fetch(`${GAS_URL}?id=${encodeURIComponent(id)}`).then(r => r.json());
@@ -72,95 +119,139 @@ async function loadPhoto() {
   img.crossOrigin = 'anonymous';
   img.src = 'https://lh3.googleusercontent.com/d/' + encodeURIComponent(id);
   await img.decode();
-  // เช็กว่าเอาไปแต่งแล้วบันทึกได้จริง (ถ้าไม่ได้ จะ error แล้วไปใช้แบบกดค้างบันทึก)
-  const t = document.createElement('canvas');
+  const t = document.createElement('canvas');           // เช็กว่าแต่งแล้วบันทึกได้จริง
   t.width = t.height = 1;
   t.getContext('2d').drawImage(img, 0, 0);
   t.toDataURL();
   return img;
 }
 
-// ตัดรูปแต่ละช่องออกจากกรอบเดิม
-function cutSlots(img) {
-  const k = img.width / L.w;           // เผื่อรูปถูกย่อขนาด
-  return L.slots.map(([x, y, w, h]) => {
-    const c = document.createElement('canvas');
-    c.width = Math.round(w * k); c.height = Math.round(h * k);
-    c.getContext('2d').drawImage(img, x * k, y * k, w * k, h * k, 0, 0, c.width, c.height);
-    return c;
-  });
+/* ---------- วาด ---------- */
+function dataURLtoFile(url, name) {
+  const bin = atob(url.split(',')[1]);
+  const arr = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+  return new File([arr], name, { type: 'image/jpeg' });
 }
 
-function render() {
-  renderP = renderFrame(L, shots, style, 0.92).then(url => { $('preview').src = url; });
-  return renderP;
+async function render() {
+  const seq = ++renderSeq;
+  const url = await renderFrame(L, shots, style, 0.92);
+  if (seq !== renderSeq) return;                         // มีการเปลี่ยนใหม่กว่า ข้ามอันนี้
+  $('preview').src = url;
+  // เตรียมไฟล์ไว้ล่วงหน้า กดบันทึกแล้วแชร์ได้ทันที (iPhone ต้องการแบบนี้)
+  currentFile = dataURLtoFile(url, `fastimage_${Date.now()}.jpg`);
 }
 
-function setColor(hex) {
-  style.bg = hex;
-  $('customColor').value = hex;
-  document.querySelectorAll('.sw').forEach(b => b.classList.toggle('on', b.dataset.c === hex));
-  render();
-}
-
-function buildEditor() {
-  COLORS.forEach(c => {
+/* ---------- ปุ่มสี ---------- */
+function makeSwatches(box, colors, onPick, getValue, labels = {}) {
+  box.innerHTML = '';
+  const addTag = (b, text) => {
+    if (!text) return;
+    const t = document.createElement('span');
+    t.className = 'tag'; t.textContent = text;
+    b.append(t);
+  };
+  colors.forEach(c => {
     const b = document.createElement('button');
-    b.className = 'sw'; b.dataset.c = c; b.style.background = c;
-    b.setAttribute('aria-label', 'สี ' + c);
-    b.onclick = () => setColor(c);
-    $('swatches').append(b);
+    b.className = 'sw' + (c === 'auto' ? ' auto' : '');
+    b.dataset.c = c;
+    if (c !== 'auto') b.style.background = c;
+    b.setAttribute('aria-label', c === 'auto' ? 'อัตโนมัติ' : c);
+    addTag(b, labels[c]);
+    b.onclick = () => onPick(c);
+    box.append(b);
   });
-  $('caption').value = style.text;
-  $('customColor').oninput = e => setColor(e.target.value);
-  $('caption').oninput = e => { style.text = e.target.value; render(); };
+  // ปุ่มเลือกสีเอง
+  const cb = document.createElement('button');
+  cb.className = 'sw custom';
+  cb.dataset.c = 'custom';
+  cb.setAttribute('aria-label', 'เลือกสีเอง');
+  const inp = document.createElement('input');
+  inp.type = 'color';
+  inp.oninput = e => onPick(e.target.value);
+  cb.append(inp);
+  addTag(cb, labels.custom);
+  box.append(cb);
+
+  const mark = () => {
+    const v = getValue();
+    let hit = false;
+    box.querySelectorAll('.sw').forEach(b => {
+      const on = b.dataset.c === v;
+      b.classList.toggle('on', on);
+      if (on) hit = true;
+    });
+    if (!hit) cb.classList.add('on');
+  };
+  mark();
+  return mark;
+}
+
+let markBg, markTitle;
+function buildEditor() {
+  markBg = makeSwatches($('bgSwatches'), COLORS,
+    c => { style.bg = c; markBg(); render(); }, () => style.bg);
+  markTitle = makeSwatches($('titleSwatches'), TITLE_COLORS,
+    c => { style.title = c; markTitle(); render(); }, () => style.title,
+    { auto: 'อัตโนมัติ', custom: 'เลือกเอง' });
+  $('showDate').checked = style.date;
   $('showDate').onchange = e => { style.date = e.target.checked; render(); };
 }
 
-// บันทึกรูป: iPhone ใช้เมนูแชร์ (มี "บันทึกรูปภาพ"), Android ดาวน์โหลดลงเครื่อง
-async function saveImage() {
-  await renderP;
-  const blob = await (await fetch($('preview').src)).blob();
-  const file = new File([blob], `fastimage_${Date.now()}.jpg`, { type: 'image/jpeg' });
-  const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
-                (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+/* ---------- บันทึก ---------- */
+function toast(text) {
+  $('toast').textContent = text;
+  $('toast').classList.add('show');
+  setTimeout(() => $('toast').classList.remove('show'), 1800);
+}
+
+$('save').onclick = async () => {
+  const file = currentFile;
+  if (!file) return;
+  // iPhone/iPad: เมนูแชร์ → "บันทึกรูปภาพ"
   if (isIOS && navigator.canShare && navigator.canShare({ files: [file] })) {
     try { await navigator.share({ files: [file] }); return; }
     catch (e) { if (e.name === 'AbortError') return; }
   }
+  // Android/คอม: ดาวน์โหลดลงเครื่อง
   const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
+  a.href = URL.createObjectURL(file);
   a.download = file.name;
   document.body.append(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 5000);
-}
+  toast('บันทึกแล้ว ✓');
+};
 
-// ถ้าแต่งไม่ได้ (เช่น ลิงก์หมดอายุ) ให้แสดงรูปจาก Drive ให้กดค้างบันทึกแทน
+/* ---------- เริ่ม ---------- */
 function fallback(err) {
   console.error(err);
+  $('spinner').style.display = 'none';
   $('preview').src = 'https://lh3.googleusercontent.com/d/' + encodeURIComponent(id);
   $('preview').style.display = 'block';
   $('preview').onerror = () => {
     $('preview').style.display = 'none';
     $('msg').textContent = 'ไม่พบรูป หรือรูปหมดอายุแล้ว';
   };
-  $('msg').textContent = 'แต่งรูปไม่ได้ในตอนนี้ แต่ยังบันทึกรูปได้';
-  $('hint').style.display = 'block';
+  $('msg').textContent = 'แต่งรูปไม่ได้ในตอนนี้ กดค้างที่รูปเพื่อบันทึก';
 }
 
 (async () => {
-  if (!id || !L) { $('msg').textContent = 'ลิงก์ไม่ถูกต้อง'; return; }
+  if (!id || !L) { $('spinner').style.display = 'none'; $('msg').textContent = 'ลิงก์ไม่ถูกต้อง'; return; }
+  $('save').textContent = isIOS ? 'บันทึก / แชร์รูป' : 'บันทึกรูป';
+  $('hint').textContent = isIOS
+    ? 'กดปุ่มแล้วเลือก "บันทึกรูปภาพ" หรือกดค้างที่รูป'
+    : 'หรือกดค้างที่รูปแล้วเลือก "ดาวน์โหลดรูปภาพ"';
   try {
     const img = await loadPhoto();
-    shots = cutSlots(img);
+    shots = cutSheet(img, L.slots.length);
     buildEditor();
-    setColor(style.bg);
-    await renderP;
-    $('msg').textContent = 'เลือกสีกรอบและข้อความได้เลย';
+    await render();
+    $('spinner').style.display = 'none';
+    $('msg').textContent = 'เลือกสีที่ชอบ แล้วกดบันทึก';
     $('preview').style.display = 'block';
-    $('panel').style.display = 'flex';
-    $('save').style.display = 'inline-block';
-    $('hint').style.display = 'block';
+    $('panel').style.display = 'block';
+    $('bar').style.display = 'flex';
   } catch (e) {
     fallback(e);
   }

@@ -8,7 +8,12 @@ const HEADER = {
   lines: ['Faculty of', 'Advanced Science', 'and Technology'],
   color: '#2f6b35',            // สีโลโก้/ข้อความบนพื้นสีอ่อน (บนพื้นเข้มจะเป็นสีขาวเอง)
 };
-const DEFAULT_STYLE = { bg: '#f5f0e6', text: '146th Graduation Ceremony', date: true };
+const TITLE = '146th Graduation Ceremony';        // ข้อความงาน (ผู้ใช้แก้ไม่ได้)
+// title: 'auto' = เลือกสีให้เองตามพื้น
+const DEFAULT_STYLE = { bg: '#f5f0e6', title: 'auto', date: false };
+
+const TITLE_COLORS = ['auto', '#b08d3c', '#5a4214', '#2f6b35', '#1d3557',
+                      '#111111', '#ffffff', '#c1121f'];
 
 const COLORS = ['#f5f0e6', '#ffffff', '#111111', '#f8c8d8', '#bfe3ff',
                 '#c8f0d8', '#c1121f', '#1b5e3a', '#6c4ab6'];
@@ -74,16 +79,6 @@ function tint(img, color) {
   return c;
 }
 
-function roundRect(ctx, x, y, w, h, r) {
-  ctx.beginPath();
-  ctx.moveTo(x + r, y);
-  ctx.arcTo(x + w, y, x + w, y + h, r);
-  ctx.arcTo(x + w, y + h, x, y + h, r);
-  ctx.arcTo(x, y + h, x, y, r);
-  ctx.arcTo(x, y, x + w, y, r);
-  ctx.closePath();
-}
-
 /* ---------- ส่วนหัว: โลโก้ | ข้อความ 3 บรรทัด ---------- */
 async function drawHeader(ctx, L, s, st) {
   const col = headColor(st.bg);
@@ -118,33 +113,85 @@ async function drawHeader(ctx, L, s, st) {
   });
 }
 
-/* ---------- ส่วนล่าง: ข้อความงาน + วันที่ ---------- */
+/* ---------- ส่วนล่าง: ข้อความงาน (มินิมอล) + วันที่ ---------- */
+const SANS = '"Helvetica Neue", "Segoe UI", Roboto, Arial, sans-serif';
+
+// เขียนตัวอักษรแบบเว้นระยะ (letter-spacing) ตรงกลาง
+function drawTracked(ctx, text, cx, y, track) {
+  const chars = [...text];
+  const widths = chars.map(c => ctx.measureText(c).width);
+  const total = widths.reduce((a, b) => a + b, 0) + track * (chars.length - 1);
+  let x = cx - total / 2;
+  ctx.textAlign = 'left';
+  chars.forEach((c, i) => { ctx.fillText(c, x, y); x += widths[i] + track; });
+  return total;
+}
+
+function titleColor(st) {
+  if (st.title && st.title !== 'auto') return st.title;
+  return isLight(st.bg) ? '#5a4214' : '#e6c46a';
+}
+
+function trackedWidth(ctx, text, track) {
+  return [...text].reduce((a, c) => a + ctx.measureText(c).width, 0) + track * (text.length - 1);
+}
+
 function drawBand(ctx, L, s, st) {
   const top = L.h - L.band;
-  const light = isLight(st.bg);
+  const maxW = (L.w - 2 * L.m) * s;
+  const text = TITLE.toUpperCase();
+  ctx.fillStyle = titleColor(st);
+  ctx.textBaseline = 'middle';
 
-  // ข้อความงาน (ตัวอักษรอย่างเดียว ไม่มีพื้นหลัง)
-  if (st.text) {
-    let fs = L.band * 0.30;
-    const f = n => `italic bold ${n * s}px Georgia, "Times New Roman", serif`;
-    ctx.font = f(fs);
-    const tw = ctx.measureText(st.text).width / s;
-    const maxW = L.w - 2 * L.m;
-    if (tw > maxW) { fs *= maxW / tw; ctx.font = f(fs); }
-    ctx.fillStyle = light ? '#5a4214' : '#e6c46a';
-    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText(st.text, L.w / 2 * s, (top + L.band * 0.42) * s);
+  // ขนาดตัวอักษร: ถ้ากรอบแคบจนต้องย่อมาก ให้แบ่งเป็น 2 บรรทัด
+  let fs = L.band * 0.2 * s, lines = [text];
+  const setFont = () => { ctx.font = `300 ${fs}px ${SANS}`; };
+  setFont();
+  let k = maxW / trackedWidth(ctx, text, fs * 0.14);
+  if (k < 0.9) {
+    const words = text.split(' ');
+    let best = 1, diff = Infinity;
+    for (let i = 1; i < words.length; i++) {
+      const d = Math.abs(words.slice(0, i).join(' ').length - words.slice(i).join(' ').length);
+      if (d < diff) { diff = d; best = i; }
+    }
+    lines = [words.slice(0, best).join(' '), words.slice(best).join(' ')];
+    k = Math.min(...lines.map(t => maxW / trackedWidth(ctx, t, fs * 0.14)));
   }
+  if (k < 1) { fs *= k; setFont(); }
+  const track = fs * 0.14;
+  const lineH = fs * 1.35;
+  const dateH = st.date ? fs * 1.5 : 0;
+  const blockH = lineH * (lines.length - 1) + dateH;
+  let y = (top + L.band * 0.45) * s - blockH / 2;
+  lines.forEach(t => { drawTracked(ctx, t, L.w / 2 * s, y, track); y += lineH; });
 
-  // วันที่ มุมขวาล่าง
   if (st.date) {
-    ctx.fillStyle = textColor(st.bg);
-    ctx.globalAlpha = 0.6;
-    ctx.font = `${L.band * 0.12 * s}px "Segoe UI", Roboto, Arial, sans-serif`;
-    ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
-    ctx.fillText(new Date().toLocaleDateString('th-TH'), (L.w - L.m) * s, (top + L.band * 0.82) * s);
+    ctx.globalAlpha = 0.7;
+    const ds = fs * 0.75;
+    ctx.font = `300 ${ds}px ${SANS}`;
+    drawTracked(ctx, new Date().toLocaleDateString('th-TH'), L.w / 2 * s, y - lineH + dateH, ds * 0.12);
     ctx.globalAlpha = 1;
   }
+}
+
+/* ---------- แผ่นรูปดิบ (อัปโหลดแค่รูปที่ถ่ายเรียงเป็นแถว ไม่มีกรอบ) ---------- */
+const SHEET_PX = 640;
+function makeSheet(shots) {
+  const c = document.createElement('canvas');
+  c.width = SHEET_PX * shots.length; c.height = SHEET_PX;
+  const ctx = c.getContext('2d');
+  shots.forEach((s, i) => drawCover(ctx, s, i * SHEET_PX, 0, SHEET_PX, SHEET_PX));
+  return c.toDataURL('image/jpeg', 0.9);
+}
+function cutSheet(img, n) {
+  const P = img.height;
+  return Array.from({ length: n }, (_, i) => {
+    const c = document.createElement('canvas');
+    c.width = c.height = P;
+    c.getContext('2d').drawImage(img, i * P, 0, P, P, 0, 0, P, P);
+    return c;
+  });
 }
 
 // วาดรูปให้เต็มช่อง (ครอปส่วนเกิน ไม่ยืด)
