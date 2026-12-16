@@ -11,7 +11,7 @@
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   body{margin:0;background:radial-gradient(circle at 50% 0,#2a2a2e,#121212 60%);color:#fff;
        font-family:-apple-system,"Segoe UI",Roboto,"Noto Sans Thai",sans-serif;min-height:100vh}
-  main{max-width:520px;margin:0 auto;padding:16px 16px calc(120px + env(safe-area-inset-bottom))}
+  main{max-width:520px;margin:0 auto;padding:16px 16px calc(160px + env(safe-area-inset-bottom))}
   header{text-align:center;margin:4px 0 14px}
   header h1{font-size:20px;margin:0;font-weight:700;letter-spacing:.3px;display:flex;align-items:center;justify-content:center;gap:10px}
   .mascot{width:46px;height:auto}
@@ -82,6 +82,7 @@
         background:linear-gradient(135deg,#ff4d5e,#e63946);box-shadow:0 8px 24px #e6394655}
   #save:active{transform:scale(.98)}
   .hint{color:#8a8a92;font-size:13px;margin:0;text-align:center}
+  .expire{color:#ffb36b;font-size:13px;font-weight:600;margin:0;text-align:center}
   #toast{position:fixed;left:50%;top:20px;transform:translate(-50%,-80px);background:#34c759;color:#fff;font-weight:600;
          padding:10px 18px;border-radius:12px;transition:transform .25s;z-index:9}
   #toast.show{transform:translate(-50%,0)}
@@ -122,6 +123,7 @@
 
 <div class="bar" id="bar">
   <button id="save">Save photo</button>
+  <p class="expire" id="expire">⏳ Please save your photo within 30 minutes. After that, it will be deleted.</p>
   <p class="hint" id="hint"></p>
 </div>
 <div id="toast">Saved ✓</div>
@@ -382,7 +384,26 @@ function fallback(err) {
   $('msg').textContent = 'Styling is unavailable right now. Long-press the photo to save it.';
 }
 
+/* ---------- หมดอายุ 30 นาที ---------- */
+const EXPIRE_MIN = 30;
+const takenAt = Number(params.get('t')) || 0;
+function minutesLeft() { return takenAt ? Math.ceil((takenAt + EXPIRE_MIN * 60000 - Date.now()) / 60000) : null; }
+function updateExpire() {
+  const m = minutesLeft();
+  if (m === null) return;
+  $('expire').textContent = m > 0
+    ? `⏳ Please save your photo within 30 minutes. After that, it will be deleted. (${m} min left)`
+    : '⌛ Time is up — this photo may be deleted soon. Save it now!';
+}
+
 (async () => {
+  if (takenAt && minutesLeft() <= -5) {             // เกินเวลาไปแล้ว (เผื่อ 5 นาที)
+    $('spinner').style.display = 'none';
+    $('msg').textContent = 'This photo has expired and was deleted.';
+    return;
+  }
+  updateExpire();
+  setInterval(updateExpire, 15000);
   if (!id || !L) { $('spinner').style.display = 'none'; $('msg').textContent = 'Invalid link'; return; }
   $('save').textContent = isIOS ? 'Save / Share photo' : 'Save photo';
   $('hint').textContent = isIOS

@@ -2,7 +2,11 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#111111">
 <title>FAST Picture</title>
 <link rel="icon" href="fasty-icon.png">
 <link rel="apple-touch-icon" href="fasty-icon.png">
@@ -15,6 +19,8 @@
   .brand{display:flex;align-items:center;justify-content:center;gap:12px}
   .mascot{width:64px;height:auto}
   .mascot.big{width:130px}
+  #fsBtn{position:fixed;top:calc(10px + env(safe-area-inset-top));right:10px;z-index:30;font-size:15px;padding:9px 14px;
+         border-radius:12px;background:#ffffff1a;border:1px solid #ffffff33;backdrop-filter:blur(6px)}
   button{font-size:20px;padding:14px 28px;border:0;border-radius:14px;background:#e63946;color:#fff;cursor:pointer}
   button.ghost{background:#333}
   .row{display:flex;gap:12px;flex-wrap:wrap;justify-content:center}
@@ -105,6 +111,7 @@
 </section>
 
 <div id="flash"></div>
+<button id="fsBtn" hidden>⛶ Fullscreen</button>
 
 <script src="common.js?v=9"></script>
 <script>
@@ -263,7 +270,7 @@ async function confirmPhoto() {
       body: JSON.stringify({ image: makeSheet(lastShots) })
     }).then(r => r.json());
     const base = location.href.replace(/[?#].*$/, '').replace(/[^/]*$/, '');
-    const editUrl = `${base}edit.html?id=${res.id}&l=${current}`;
+    const editUrl = `${base}edit.html?id=${res.id}&l=${current}&t=${Date.now()}`;
     console.log('editUrl:', editUrl);
     $('qr').src = 'https://api.qrserver.com/v1/create-qr-code/?size=400x400&data='
                   + encodeURIComponent(editUrl);
@@ -323,6 +330,22 @@ function buildKeypad() {
     b.onclick = () => k && press(k);
     $('keypad').append(b);
   });
+}
+
+/* ---------- เต็มจอ ---------- */
+const root = document.documentElement;
+const fsSupported = !!(root.requestFullscreen || root.webkitRequestFullscreen);
+const isFs = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
+function toggleFullscreen() {
+  if (isFs()) (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+  else (root.requestFullscreen || root.webkitRequestFullscreen).call(root);
+}
+function syncFs() { $('fsBtn').textContent = isFs() ? '✕ Exit fullscreen' : '⛶ Fullscreen'; }
+if (fsSupported) {
+  $('fsBtn').hidden = false;
+  $('fsBtn').onclick = toggleFullscreen;
+  document.addEventListener('fullscreenchange', syncFs);
+  document.addEventListener('webkitfullscreenchange', syncFs);
 }
 
 buildChoices();
