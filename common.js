@@ -170,7 +170,7 @@ function drawBand(ctx, L, s, st) {
     ctx.globalAlpha = 0.7;
     const ds = fs * 0.75;
     ctx.font = `300 ${ds}px ${SANS}`;
-    drawTracked(ctx, new Date().toLocaleDateString('th-TH'), L.w / 2 * s, y - lineH + dateH, ds * 0.12);
+    drawTracked(ctx, new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }), L.w / 2 * s, y - lineH + dateH, ds * 0.12);
     ctx.globalAlpha = 1;
   }
 }
