@@ -35,12 +35,12 @@ function makeLayout(name, cols, rows, S, frame) {
 }
 
 const LAYOUTS = {
-  one:    makeLayout('1 รูป',           1, 1, 1000, 'frame-one.png'),
-  two:    makeLayout('2 รูป',           1, 2,  700, 'frame-two.png'),
-  strip3: makeLayout('3 รูป (แถบ)',      1, 3,  500, 'frame-strip3.png'),
-  strip4: makeLayout('4 รูป (แถบ)',      1, 4,  500, 'frame-strip4.png'),
-  grid4:  makeLayout('4 รูป (ตาราง)',    2, 2,  540, 'frame-grid4.png'),
-  grid6:  makeLayout('6 รูป (ตาราง)',    2, 3,  480, 'frame-grid6.png'),
+  one:    makeLayout('1 Photo',         1, 1, 1000, 'frame-one.png'),
+  two:    makeLayout('2 Photos',        1, 2,  700, 'frame-two.png'),
+  strip3: makeLayout('3 Photos (Strip)', 1, 3,  500, 'frame-strip3.png'),
+  strip4: makeLayout('4 Photos (Strip)', 1, 4,  500, 'frame-strip4.png'),
+  grid4:  makeLayout('4 Photos (Grid)',  2, 2,  540, 'frame-grid4.png'),
+  grid6:  makeLayout('6 Photos (Grid)',  2, 3,  480, 'frame-grid6.png'),
 };
 
 /* ---------- โหลดรูป (เก็บไว้ไม่ต้องโหลดซ้ำ) ---------- */

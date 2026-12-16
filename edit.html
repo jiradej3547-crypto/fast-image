@@ -1,12 +1,12 @@
 <!doctype html>
-<html lang="th">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#121212">
-<title>FAST Picture – แต่งรูปของคุณ</title>
-<link rel="icon" href="fasty.png">
-<link rel="apple-touch-icon" href="fasty.png">
+<title>FAST Picture – Style your photo</title>
+<link rel="icon" href="fasty-icon.png">
+<link rel="apple-touch-icon" href="fasty-icon.png">
 <style>
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   body{margin:0;background:radial-gradient(circle at 50% 0,#2a2a2e,#121212 60%);color:#fff;
@@ -14,7 +14,7 @@
   main{max-width:520px;margin:0 auto;padding:16px 16px calc(120px + env(safe-area-inset-bottom))}
   header{text-align:center;margin:4px 0 14px}
   header h1{font-size:20px;margin:0;font-weight:700;letter-spacing:.3px;display:flex;align-items:center;justify-content:center;gap:10px}
-  .mascot{width:44px;height:44px;border-radius:50%}
+  .mascot{width:46px;height:auto}
   header p{margin:4px 0 0;color:#9a9aa2;font-size:14px}
 
   .stage{display:flex;justify-content:center;align-items:center;min-height:200px}
@@ -60,13 +60,22 @@
   .sw .tag{position:absolute;bottom:-20px;left:50%;transform:translateX(-50%);font-size:11px;color:#8a8a92;white-space:nowrap}
 
   .toggle{display:flex;justify-content:space-between;align-items:center;font-size:15px;font-weight:600}
-  .switch{position:relative;width:52px;height:32px;flex:0 0 auto}
-  .switch input{opacity:0;width:0;height:0}
-  .slider{position:absolute;inset:0;background:#3a3a40;border-radius:32px;transition:.2s;cursor:pointer}
-  .slider:before{content:"";position:absolute;width:26px;height:26px;left:3px;top:3px;background:#fff;border-radius:50%;transition:.2s}
-  .switch input:checked+.slider{background:#34c759}
-  .switch input:checked+.slider:before{transform:translateX(20px)}
-
+  .tlabel{display:flex;align-items:center;gap:8px}
+  .tlabel .cal{font-size:22px;display:inline-block;transition:transform .3s}
+  .tlabel small{font-weight:500;font-size:12px;color:#8a8a92;background:#2c2c31;border-radius:10px;padding:2px 8px;transition:.2s}
+  .fswitch{position:relative;width:76px;height:42px;flex:0 0 auto;cursor:pointer}
+  .fswitch input{position:absolute;opacity:0;width:0;height:0}
+  .fswitch .track{position:absolute;inset:0;border-radius:42px;background:#34343a;border:2px solid #44444b;transition:.3s;overflow:visible}
+  .fswitch .dots{position:absolute;inset:0;border-radius:42px;opacity:0;transition:.3s;
+                 background:radial-gradient(circle,#fff6 1.5px,transparent 2px) 0 0/10px 10px}
+  .fswitch .fknob{position:absolute;top:50%;left:-2px;width:48px;transform:translateY(-50%) rotate(-14deg);
+                  filter:grayscale(.85) brightness(.8);transition:left .35s cubic-bezier(.3,1.6,.5,1),transform .35s,filter .3s;
+                  pointer-events:none}
+  .fswitch input:checked+.track{background:linear-gradient(135deg,#ffb36b,#ff7a2f);border-color:#ffd2a6}
+  .fswitch input:checked+.track .dots{opacity:1}
+  .fswitch input:checked+.track .fknob{left:30px;transform:translateY(-50%) rotate(8deg);filter:none}
+  .toggle.on .cal{transform:rotate(-12deg) scale(1.2)}
+  .toggle.on small{background:#ff7a2f;color:#fff}
   .bar{position:fixed;left:0;right:0;bottom:0;padding:12px 16px calc(12px + env(safe-area-inset-bottom));
        background:linear-gradient(transparent,#121212 30%);display:none;flex-direction:column;align-items:center;gap:6px}
   #save{width:100%;max-width:488px;font-size:19px;font-weight:700;padding:16px;border:0;border-radius:16px;color:#fff;cursor:pointer;
@@ -82,47 +91,51 @@
 <main>
   <header>
     <h1 class="brand"><img src="fasty.png" class="mascot" alt="Fasty">FAST Picture</h1>
-    <p id="msg">กำลังโหลดรูป...</p>
+    <p id="msg">Loading your photo...</p>
   </header>
 
   <div class="stage">
     <div class="spinner" id="spinner"></div>
-    <img id="preview" alt="รูปของคุณ">
+    <img id="preview" alt="Your photo">
   </div>
 
   <div class="panel" id="panel">
     <div class="sec">
-      <h2>สีกรอบ <small>เลื่อนดูเพิ่ม →</small></h2>
+      <h2>Frame color <small>swipe for more →</small></h2>
       <div class="swatches" id="bgSwatches"></div>
     </div>
     <div class="sec">
-      <h2>สีตัวหนังสือ</h2>
+      <h2>Text color</h2>
       <div class="swatches labeled" id="titleSwatches"></div>
     </div>
     <div class="sec">
-      <label class="toggle">ใส่วันที่
-        <span class="switch"><input type="checkbox" id="showDate"><span class="slider"></span></span>
+      <label class="toggle">
+        <span class="tlabel"><span class="cal">📅</span> Add date <small id="dateHint">off</small></span>
+        <span class="fswitch">
+          <input type="checkbox" id="showDate">
+          <span class="track"><span class="dots"></span><img src="fasty.png" class="fknob" alt=""></span>
+        </span>
       </label>
     </div>
   </div>
 </main>
 
 <div class="bar" id="bar">
-  <button id="save">บันทึกรูป</button>
+  <button id="save">Save photo</button>
   <p class="hint" id="hint"></p>
 </div>
-<div id="toast">บันทึกแล้ว ✓</div>
+<div id="toast">Saved ✓</div>
 
 <div class="sheet-bg" id="sheetBg"></div>
 <div class="sheet" id="sheet">
-  <h3 id="sheetTitle">เลือกสี</h3>
+  <h3 id="sheetTitle">Pick a color</h3>
   <div class="wheel" id="wheel"><canvas id="wheelCv"></canvas><div class="knob" id="wKnob"></div></div>
   <div class="bright" id="bright"><div class="knob" id="bKnob"></div></div>
   <div class="pick-row"><span class="chip" id="chip"></span><span id="hex">#ffffff</span></div>
-  <div class="btns"><button class="cancel" id="pCancel">ยกเลิก</button><button class="ok" id="pOk">ตกลง</button></div>
+  <div class="btns"><button class="cancel" id="pCancel">Cancel</button><button class="ok" id="pOk">Done</button></div>
 </div>
 
-<script src="common.js?v=7"></script>
+<script src="common.js?v=8"></script>
 <script>
 const $ = id => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -138,13 +151,13 @@ let shots = [];
 async function loadPhoto() {
   try {
     const res = await fetch(`${GAS_URL}?id=${encodeURIComponent(id)}`).then(r => r.json());
-    if (!res.image) throw new Error(res.error || 'ไม่พบรูป');
+    if (!res.image) throw new Error(res.error || 'Photo not found');
     const img = new Image();
     img.src = res.image;
     await img.decode();
     return img;
   } catch (e) {
-    console.warn('Apps Script doGet ใช้ไม่ได้ ลองโหลดจาก Drive โดยตรง', e);
+    console.warn('Apps Script doGet unavailable, trying Drive directly', e);
   }
   const img = new Image();
   img.crossOrigin = 'anonymous';
@@ -191,7 +204,7 @@ function makeSwatches(box, colors, onPick, getValue, labels = {}) {
     b.className = 'sw' + (c === 'auto' ? ' auto' : '');
     b.dataset.c = c;
     if (c !== 'auto') b.style.background = c;
-    b.setAttribute('aria-label', c === 'auto' ? 'อัตโนมัติ' : c);
+    b.setAttribute('aria-label', c === 'auto' ? 'Auto' : c);
     addTag(b, labels[c]);
     b.onclick = () => onPick(c);
     box.append(b);
@@ -200,8 +213,8 @@ function makeSwatches(box, colors, onPick, getValue, labels = {}) {
   const cb = document.createElement('button');
   cb.className = 'sw custom';
   cb.dataset.c = 'custom';
-  cb.setAttribute('aria-label', 'เลือกสีเอง');
-  cb.onclick = () => openPicker(labels.sheetTitle || 'เลือกสี', getValue(), onPick);
+  cb.setAttribute('aria-label', 'Custom color');
+  cb.onclick = () => openPicker(labels.sheetTitle || 'Pick a color', getValue(), onPick);
   addTag(cb, labels.custom);
   box.append(cb);
 
@@ -225,12 +238,17 @@ let markBg, markTitle;
 function buildEditor() {
   markBg = makeSwatches($('bgSwatches'), COLORS,
     c => { style.bg = c; markBg(); render(); }, () => style.bg,
-    { sheetTitle: 'เลือกสีกรอบ' });
+    { sheetTitle: 'Frame color' });
   markTitle = makeSwatches($('titleSwatches'), TITLE_COLORS,
     c => { style.title = c; markTitle(); render(); }, () => style.title,
-    { auto: 'อัตโนมัติ', custom: 'เลือกเอง', sheetTitle: 'เลือกสีตัวหนังสือ' });
+    { auto: 'Auto', custom: 'Custom', sheetTitle: 'Text color' });
   $('showDate').checked = style.date;
-  $('showDate').onchange = e => { style.date = e.target.checked; render(); };
+  const syncDate = () => {
+    $('showDate').closest('.toggle').classList.toggle('on', style.date);
+    $('dateHint').textContent = style.date ? 'on' : 'off';
+  };
+  $('showDate').onchange = e => { style.date = e.target.checked; syncDate(); render(); };
+  syncDate();
 }
 
 /* ---------- วงล้อเลือกสี ---------- */
@@ -348,7 +366,7 @@ $('save').onclick = async () => {
   a.download = file.name;
   document.body.append(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 5000);
-  toast('บันทึกแล้ว ✓');
+  toast('Saved ✓');
 };
 
 /* ---------- เริ่ม ---------- */
@@ -359,24 +377,24 @@ function fallback(err) {
   $('preview').style.display = 'block';
   $('preview').onerror = () => {
     $('preview').style.display = 'none';
-    $('msg').textContent = 'ไม่พบรูป หรือรูปหมดอายุแล้ว';
+    $('msg').textContent = 'Photo not found or has expired';
   };
-  $('msg').textContent = 'แต่งรูปไม่ได้ในตอนนี้ กดค้างที่รูปเพื่อบันทึก';
+  $('msg').textContent = 'Styling is unavailable right now. Long-press the photo to save it.';
 }
 
 (async () => {
-  if (!id || !L) { $('spinner').style.display = 'none'; $('msg').textContent = 'ลิงก์ไม่ถูกต้อง'; return; }
-  $('save').textContent = isIOS ? 'บันทึก / แชร์รูป' : 'บันทึกรูป';
+  if (!id || !L) { $('spinner').style.display = 'none'; $('msg').textContent = 'Invalid link'; return; }
+  $('save').textContent = isIOS ? 'Save / Share photo' : 'Save photo';
   $('hint').textContent = isIOS
-    ? 'กดปุ่มแล้วเลือก "บันทึกรูปภาพ" หรือกดค้างที่รูป'
-    : 'หรือกดค้างที่รูปแล้วเลือก "ดาวน์โหลดรูปภาพ"';
+    ? 'Tap, then choose "Save Image" — or long-press the photo'
+    : 'Or long-press the photo and choose "Download image"';
   try {
     const img = await loadPhoto();
     shots = cutSheet(img, L.slots.length);
     buildEditor();
     await render();
     $('spinner').style.display = 'none';
-    $('msg').textContent = 'เลือกสีที่ชอบ แล้วกดบันทึก';
+    $('msg').textContent = 'Pick your favorite colors, then save';
     $('preview').style.display = 'block';
     $('panel').style.display = 'block';
     $('bar').style.display = 'flex';

@@ -1,11 +1,11 @@
 <!doctype html>
-<html lang="th">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>FAST Picture</title>
-<link rel="icon" href="fasty.png">
-<link rel="apple-touch-icon" href="fasty.png">
+<link rel="icon" href="fasty-icon.png">
+<link rel="apple-touch-icon" href="fasty-icon.png">
 <style>
   *{box-sizing:border-box}
   body{margin:0;background:#111;color:#fff;font-family:sans-serif;text-align:center}
@@ -13,8 +13,8 @@
   .screen.active{display:flex}
   h1{margin:0}
   .brand{display:flex;align-items:center;justify-content:center;gap:12px}
-  .mascot{width:64px;height:64px;border-radius:50%}
-  .mascot.big{width:110px;height:110px}
+  .mascot{width:64px;height:auto}
+  .mascot.big{width:130px}
   button{font-size:20px;padding:14px 28px;border:0;border-radius:14px;background:#e63946;color:#fff;cursor:pointer}
   button.ghost{background:#333}
   .row{display:flex;gap:12px;flex-wrap:wrap;justify-content:center}
@@ -29,6 +29,8 @@
   .camwrap{position:relative;overflow:hidden;border-radius:14px;background:#000}
   #cam{width:100%;height:100%;object-fit:cover;transform:scaleX(-1);display:block}
   #count{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:120px;font-weight:bold;text-shadow:0 0 20px #000;pointer-events:none}
+  #count.pop{animation:pop .9s ease-out}
+  @keyframes pop{0%{transform:scale(1.8);opacity:0}20%{transform:scale(1);opacity:1}80%{opacity:1}100%{transform:scale(.8);opacity:.2}}
   #thumbs{display:flex;gap:6px;min-height:54px;align-items:center;flex-wrap:wrap;justify-content:center}
   #thumbs canvas{height:50px;border-radius:4px;border:2px solid #fff}
   #flash{position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none;transition:opacity .25s}
@@ -56,7 +58,7 @@
 <section id="s-lock" class="screen">
   <img src="fasty.png" class="mascot big" alt="Fasty">
   <h1>FAST Picture</h1>
-  <p>ใส่รหัสเพื่อเข้าใช้งาน</p>
+  <p>Enter passcode to continue</p>
   <div id="dots"><span></span><span></span><span></span><span></span></div>
   <p class="hint" id="lockMsg">&nbsp;</p>
   <div class="keypad" id="keypad"></div>
@@ -65,7 +67,7 @@
 <!-- หน้าแรก: เลือกกรอบ -->
 <section id="s-start" class="screen">
   <h1 class="brand"><img src="fasty.png" class="mascot" alt="Fasty">FAST Picture</h1>
-  <p>เลือกแบบกรอบ</p>
+  <p>Choose your layout</p>
   <div class="grid" id="choices"></div>
 </section>
 
@@ -78,8 +80,8 @@
   </div>
   <div id="thumbs"></div>
   <div class="row" id="shootBtns">
-    <button class="ghost" onclick="show('s-start')">← เปลี่ยนแบบ</button>
-    <button onclick="shoot()">▶ เริ่ม</button>
+    <button class="ghost" onclick="show('s-start')">← Change layout</button>
+    <button onclick="shoot()">▶ Start</button>
   </div>
 </section>
 
@@ -87,8 +89,8 @@
 <section id="s-preview" class="screen">
   <img id="preview">
   <div class="row">
-    <button class="ghost" onclick="goShoot(current)">ถ่ายใหม่</button>
-    <button onclick="confirmPhoto()">ใช้รูปนี้</button>
+    <button class="ghost" onclick="goShoot(current)">Retake</button>
+    <button onclick="confirmPhoto()">Use this photo</button>
   </div>
 </section>
 
@@ -96,15 +98,15 @@
 <section id="s-qr" class="screen">
   <p id="status"></p>
   <img id="qr">
-  <p>สแกนเพื่อแต่งสีกรอบและบันทึกรูป</p>
-  <p class="hint">เลือกสีและข้อความได้ในมือถือของคุณเอง</p>
-  <button id="retry" class="ghost" onclick="confirmPhoto()" hidden>ลองอัปโหลดใหม่</button>
-  <button onclick="reset()">เสร็จแล้ว</button>
+  <p>Scan to style your frame &amp; save your photo</p>
+  <p class="hint">Pick your colors right on your own phone</p>
+  <button id="retry" class="ghost" onclick="confirmPhoto()" hidden>Try again</button>
+  <button onclick="reset()">Done</button>
 </section>
 
 <div id="flash"></div>
 
-<script src="common.js?v=7"></script>
+<script src="common.js?v=8"></script>
 <script>
 let stream, current, qrTimer, busy = false, lastShots = [];
 const $ = id => document.getElementById(id);
@@ -159,16 +161,50 @@ addEventListener('resize', fitCam);
 async function goShoot(key) {
   current = key;
   try { await openCam(); }
-  catch (e) { alert('เปิดกล้องไม่ได้: ' + e.message); return; }
+  catch (e) { alert('Cannot open camera: ' + e.message); return; }
   $('thumbs').innerHTML = '';
-  $('progress').textContent = `${LAYOUTS[key].name} · กด เริ่ม เมื่อพร้อม`;
+  $('progress').textContent = `${LAYOUTS[key].name} · Press Start when ready`;
   $('shootBtns').style.visibility = 'visible';
   show('s-shoot');
   fitCam();
 }
 
+/* ---------- เสียง (สร้างเองด้วย Web Audio ไม่ต้องใช้ไฟล์เสียง) ---------- */
+let actx;
+function audio() {
+  if (!actx) { try { actx = new (window.AudioContext || window.webkitAudioContext)(); } catch { return null; } }
+  if (actx.state === 'suspended') actx.resume();
+  return actx;
+}
+function beep(freq, dur = 0.12, vol = 0.3) {
+  const a = audio(); if (!a) return;
+  const o = a.createOscillator(), g = a.createGain(), t = a.currentTime;
+  o.type = 'sine'; o.frequency.value = freq;
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(vol, t + 0.01);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(g).connect(a.destination);
+  o.start(t); o.stop(t + dur + 0.02);
+}
+function shutterSound() {
+  const a = audio(); if (!a) return;
+  const len = Math.floor(a.sampleRate * 0.09), buf = a.createBuffer(1, len, a.sampleRate), d = buf.getChannelData(0);
+  for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3);
+  const src = a.createBufferSource(), f = a.createBiquadFilter(), g = a.createGain();
+  src.buffer = buf; f.type = 'bandpass'; f.frequency.value = 2500; g.gain.value = 0.9;
+  src.connect(f).connect(g).connect(a.destination);
+  src.start();
+  beep(1568, 0.18, 0.25);                          // ติ๊ง! ตอนถ่าย
+}
+
 async function countdown(n) {
-  for (let i = n; i > 0; i--) { $('count').textContent = i; await sleep(1000); }
+  for (let i = n; i > 0; i--) {
+    const c = $('count');
+    c.textContent = i;
+    c.classList.remove('pop'); void c.offsetWidth; c.classList.add('pop');
+    beep(i === 1 ? 1046 : 784, 0.12);                // ตึด ตึด ตึ๊ด
+    await sleep(1000);
+  }
   $('count').textContent = '';
 }
 
@@ -196,14 +232,15 @@ function addThumb(src) {
 async function shoot() {
   if (busy) return;
   busy = true;
+  audio();                                           // เปิดเสียง (มือถือต้องเปิดตอนกดปุ่ม)
   $('shootBtns').style.visibility = 'hidden';
   $('thumbs').innerHTML = '';
   const n = LAYOUTS[current].slots.length, shots = [];
   for (let i = 0; i < n; i++) {
-    $('progress').textContent = `รูปที่ ${i + 1} / ${n}`;
+    $('progress').textContent = `Photo ${i + 1} of ${n}`;
     await countdown(3);
     const s = snap();
-    shots.push(s); flash(); addThumb(s);
+    shots.push(s); flash(); shutterSound(); addThumb(s);
     await sleep(900);
   }
   lastShots = shots;
@@ -218,7 +255,7 @@ async function confirmPhoto() {
   show('s-qr');
   $('retry').hidden = true;
   $('qr').style.visibility = 'hidden';
-  $('status').textContent = 'กำลังสร้าง QR...';
+  $('status').textContent = 'Creating your QR code...';
   try {
     const res = await fetch(GAS_URL, {
       method: 'POST',
@@ -231,11 +268,11 @@ async function confirmPhoto() {
     $('qr').src = 'https://api.qrserver.com/v1/create-qr-code/?size=400x400&data='
                   + encodeURIComponent(editUrl);
     $('qr').style.visibility = 'visible';
-    $('status').textContent = 'เสร็จแล้ว! 🎉';
+    $('status').textContent = 'All done! 🎉';
     qrTimer = setTimeout(reset, 60000);
   } catch (e) {
     console.error(e);
-    $('status').textContent = 'อัปโหลดไม่สำเร็จ ลองใหม่อีกครั้ง';
+    $('status').textContent = 'Upload failed. Please try again.';
     $('retry').hidden = false;
   }
 }
@@ -273,7 +310,7 @@ async function press(k) {
       show('s-start');
     } else {
       $('dots').classList.add('err');
-      $('lockMsg').textContent = 'รหัสไม่ถูกต้อง';
+      $('lockMsg').textContent = 'Wrong passcode';
       setTimeout(() => { $('dots').classList.remove('err'); pin = ''; drawDots(); }, 400);
     }
   }
