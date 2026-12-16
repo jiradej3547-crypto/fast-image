@@ -39,8 +39,8 @@
       <label>สีเอง <input type="color" id="customColor" value="#ffffff"></label>
       <label><input type="checkbox" id="showDate" checked> แสดงวันที่</label>
     </div>
-    <div class="label">ข้อความใต้รูป</div>
-    <input id="caption" maxlength="30" value="Fast image">
+    <div class="label">ข้อความบนป้าย</div>
+    <input id="caption" maxlength="40">
   </div>
 
   <button id="save" onclick="saveImage()">💾 บันทึกรูป</button>
@@ -111,6 +111,7 @@ function buildEditor() {
     b.onclick = () => setColor(c);
     $('swatches').append(b);
   });
+  $('caption').value = style.text;
   $('customColor').oninput = e => setColor(e.target.value);
   $('caption').oninput = e => { style.text = e.target.value; render(); };
   $('showDate').onchange = e => { style.date = e.target.checked; render(); };

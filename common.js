@@ -2,19 +2,31 @@
 
 const GAS_URL = 'https://script.google.com/macros/s/AKfycbz2eDdOCS_VSONme3t59YRA-8NSZoUoM02oa4F0QJqHG4-xydAVtESVkC8iM2rElMNV/exec';
 
+/* ---------- ส่วนหัว (โลโก้ + ข้อความ) และป้ายด้านล่าง — แก้ตรงนี้ได้ ---------- */
+const HEADER = {
+  logo: 'logo.png',
+  lines: ['Faculty of', 'Advanced Science', 'and Technology'],
+  color: '#2f6b35',            // สีโลโก้/ข้อความบนพื้นสีอ่อน (บนพื้นเข้มจะเป็นสีขาวเอง)
+};
+const DEFAULT_STYLE = { bg: '#f5f0e6', text: '146th Graduation Ceremony', date: true };
+
+const COLORS = ['#f5f0e6', '#ffffff', '#111111', '#f8c8d8', '#bfe3ff',
+                '#c8f0d8', '#c1121f', '#1b5e3a', '#6c4ab6'];
+
 /* ---------- แบบกรอบ (ขอบแคบแบบตู้จริง, ทุกช่องจัตุรัส) ---------- */
-const M = 28;   // ขอบรอบนอก
+const M = 28;   // ขอบซ้าย/ขวา
 const G = 16;   // ช่องว่างระหว่างรูป
 
 function makeLayout(name, cols, rows, S, frame) {
   const w = 2 * M + cols * S + (cols - 1) * G;
-  const band = Math.round(Math.max(150, w * 0.14));        // แถบล่างใส่ข้อความ
-  const h = M + rows * S + (rows - 1) * G + band;
+  const head = Math.round(Math.max(190, w * 0.23));        // ส่วนหัว: โลโก้ + ข้อความ
+  const band = Math.round(Math.max(150, w * 0.14));        // ส่วนล่าง: ป้ายทอง + วันที่
+  const h = head + rows * S + (rows - 1) * G + band;
   const slots = [];
   for (let r = 0; r < rows; r++)
     for (let c = 0; c < cols; c++)
-      slots.push([M + c * (S + G), M + r * (S + G), S, S]);
-  return { name, w, h, band, frame, slots };
+      slots.push([M + c * (S + G), head + r * (S + G), S, S]);
+  return { name, w, h, head, band, frame, slots };
 }
 
 const LAYOUTS = {
@@ -26,52 +38,126 @@ const LAYOUTS = {
   grid6:  makeLayout('6 รูป (ตาราง)',    2, 3,  480, 'frame-grid6.png'),
 };
 
-const COLORS = ['#ffffff', '#111111', '#f8c8d8', '#bfe3ff', '#c8f0d8',
-                '#f5e6c8', '#c1121f', '#1b5e3a', '#6c4ab6'];
-
-const DEFAULT_STYLE = { bg: '#ffffff', text: 'Fast image', date: true };
-
-/* ---------- ฟังก์ชันวาด ---------- */
-
-// โหลดไฟล์กรอบ PNG (ถ้ามี) — เก็บไว้ไม่ต้องโหลดซ้ำ
-const frameCache = {};
-function loadFrame(L) {
-  if (!(L.frame in frameCache)) {
-    frameCache[L.frame] = new Promise(res => {
+/* ---------- โหลดรูป (เก็บไว้ไม่ต้องโหลดซ้ำ) ---------- */
+const imgCache = {};
+function loadImg(src) {
+  if (!(src in imgCache)) {
+    imgCache[src] = new Promise(res => {
       const i = new Image();
       i.onload = () => res(i);
       i.onerror = () => res(null);
-      i.src = L.frame;
+      i.src = src;
     });
   }
-  return frameCache[L.frame];
+  return imgCache[src];
 }
+const loadFrame = L => loadImg(L.frame);
 
-// เลือกสีตัวหนังสือให้อ่านง่ายบนพื้นสีนั้น
-function textColor(hex) {
+/* ---------- สี ---------- */
+function isLight(hex) {
   const n = parseInt(hex.slice(1), 16);
   const r = n >> 16, g = (n >> 8) & 255, b = n & 255;
-  return (0.299 * r + 0.587 * g + 0.114 * b) > 150 ? '#222' : '#fff';
+  return (0.299 * r + 0.587 * g + 0.114 * b) > 150;
+}
+const textColor = hex => isLight(hex) ? '#222' : '#fff';
+const headColor = hex => isLight(hex) ? HEADER.color : '#fff';
+
+// เปลี่ยนสีโลโก้ (โลโก้สีเดียว) ให้เป็นสีที่ต้องการ
+function tint(img, color) {
+  const c = document.createElement('canvas');
+  c.width = img.width; c.height = img.height;
+  const x = c.getContext('2d');
+  x.drawImage(img, 0, 0);
+  x.globalCompositeOperation = 'source-in';
+  x.fillStyle = color;
+  x.fillRect(0, 0, c.width, c.height);
+  return c;
 }
 
-// เขียนข้อความ + วันที่ ที่แถบล่าง
+function roundRect(ctx, x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+
+/* ---------- ส่วนหัว: โลโก้ | ข้อความ 3 บรรทัด ---------- */
+async function drawHeader(ctx, L, s, st) {
+  const col = headColor(st.bg);
+  const logo = await loadImg(HEADER.logo);
+  const lh = L.head * 0.74;                          // ขนาดโลโก้
+  const fs = lh * 0.26;                              // ขนาดตัวหนังสือ
+  const font = `bold ${fs * s}px "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif`;
+  ctx.font = font;
+  const tw = Math.max(...HEADER.lines.map(t => ctx.measureText(t).width)) / s;
+  const gap = lh * 0.16;
+  let total = (logo ? lh + gap * 2 : 0) + tw;
+  // ถ้ากว้างเกิน ย่อทั้งชุดลง
+  const k = Math.min(1, (L.w - 2 * M) / total);
+  const lsz = lh * k, g2 = gap * k, f2 = fs * k;
+  total *= k;
+  let x = (L.w - total) / 2;
+  const cy = L.head * 0.52;
+
+  if (logo) {
+    ctx.drawImage(tint(logo, col), x * s, (cy - lsz / 2) * s, lsz * s, lsz * s);
+    x += lsz + g2;
+    ctx.fillStyle = col;
+    ctx.fillRect(x * s, (cy - lsz * 0.45) * s, Math.max(1, 2 * k * s), lsz * 0.9 * s);   // เส้นคั่น
+    x += g2;
+  }
+  ctx.fillStyle = col;
+  ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+  ctx.font = `bold ${f2 * s}px "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif`;
+  const lineH = f2 * 1.22;
+  HEADER.lines.forEach((t, i) => {
+    ctx.fillText(t, x * s, (cy + (i - (HEADER.lines.length - 1) / 2) * lineH) * s);
+  });
+}
+
+/* ---------- ส่วนล่าง: ป้ายทอง + วันที่ ---------- */
 function drawBand(ctx, L, s, st) {
-  const top = (L.h - L.band) * s, bh = L.band * s, cx = L.w / 2 * s;
-  const maxW = (L.w - 2 * M) * s;
-  ctx.fillStyle = textColor(st.bg);
-  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  let fs = bh * 0.36;
-  ctx.font = `bold ${fs}px sans-serif`;
-  const tw = ctx.measureText(st.text).width;
-  if (tw > maxW) { fs *= maxW / tw; ctx.font = `bold ${fs}px sans-serif`; }
+  const top = L.h - L.band;
+  const ph = L.band * 0.46;                          // ความสูงป้าย
+  const py = top + L.band * 0.22;
+  const pw = Math.min(L.w - 2 * M, L.w * 0.78);
+  const px = (L.w - pw) / 2;
+
+  // ป้ายทอง
+  const grad = ctx.createLinearGradient(px * s, 0, (px + pw) * s, 0);
+  grad.addColorStop(0, '#b8892f');
+  grad.addColorStop(0.25, '#f3dc8a');
+  grad.addColorStop(0.5, '#e6c46a');
+  grad.addColorStop(0.75, '#f6e39a');
+  grad.addColorStop(1, '#b8892f');
+  roundRect(ctx, px * s, py * s, pw * s, ph * s, ph * 0.14 * s);
+  ctx.fillStyle = grad; ctx.fill();
+  ctx.lineWidth = Math.max(1, 2 * s); ctx.strokeStyle = '#9a7425'; ctx.stroke();
+
+  // ข้อความบนป้าย
+  if (st.text) {
+    let fs = ph * 0.5;
+    const f = n => `italic bold ${n * s}px Georgia, "Times New Roman", serif`;
+    ctx.font = f(fs);
+    const tw = ctx.measureText(st.text).width / s;
+    const maxW = pw * 0.9;
+    if (tw > maxW) { fs *= maxW / tw; ctx.font = f(fs); }
+    ctx.fillStyle = '#4a3410';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(st.text, L.w / 2 * s, (py + ph / 2) * s);
+  }
+
+  // วันที่ มุมขวาล่าง
   if (st.date) {
-    ctx.fillText(st.text, cx, top + bh * 0.40);
-    ctx.globalAlpha = 0.75;
-    ctx.font = `${bh * 0.16}px sans-serif`;
-    ctx.fillText(new Date().toLocaleDateString('th-TH'), cx, top + bh * 0.74);
+    ctx.fillStyle = textColor(st.bg);
+    ctx.globalAlpha = 0.6;
+    ctx.font = `${L.band * 0.12 * s}px "Segoe UI", Roboto, Arial, sans-serif`;
+    ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+    ctx.fillText(new Date().toLocaleDateString('th-TH'), (L.w - M) * s, (top + L.band * 0.84) * s);
     ctx.globalAlpha = 1;
-  } else {
-    ctx.fillText(st.text, cx, top + bh * 0.5);
   }
 }
 
@@ -98,8 +184,12 @@ async function drawFrame(ctx, L, shots, s, st) {
     }
   });
   const f = await loadFrame(L);
-  if (f) ctx.drawImage(f, 0, 0, L.w * s, L.h * s);   // มีไฟล์กรอบ → ใช้กรอบจริง
-  else drawBand(ctx, L, s, st);                       // ไม่มี → เขียนข้อความเอง
+  if (f) {
+    ctx.drawImage(f, 0, 0, L.w * s, L.h * s);       // มีไฟล์กรอบ PNG → ใช้กรอบนั้นแทน
+  } else {
+    await drawHeader(ctx, L, s, st);
+    drawBand(ctx, L, s, st);
+  }
 }
 
 // วาดทั้งใบแล้วคืนเป็น data URL (JPEG)
