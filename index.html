@@ -43,7 +43,13 @@
 
   /* หน้าดูตัวอย่าง / QR */
   #preview{max-width:92%;max-height:62vh;border-radius:4px;box-shadow:0 6px 20px #000a}
-  #qr{width:260px;height:260px;background:#fff;padding:10px;border-radius:12px}
+  .qrbox{position:relative;cursor:pointer}
+  #qr{width:260px;height:260px;background:#fff;padding:10px;border-radius:12px;display:block;transition:filter .4s}
+  .qrbox.blur #qr{filter:blur(14px)}
+  .qrbox .tap{position:absolute;inset:0;display:none;align-items:center;justify-content:center;flex-direction:column;gap:6px;
+              color:#111;font-weight:700;font-size:17px;text-shadow:0 0 8px #fff}
+  .qrbox.blur .tap{display:flex}
+  .qrbox .pill{background:#fff;color:#111;border-radius:999px;padding:10px 18px;box-shadow:0 4px 14px #0006;text-shadow:none}
   .hint{color:#aaa;font-size:15px;margin:0}
 
   /* หน้าใส่รหัส */
@@ -103,7 +109,7 @@
 <!-- หน้า QR -->
 <section id="s-qr" class="screen">
   <p id="status"></p>
-  <img id="qr">
+  <div class="qrbox" id="qrbox"><img id="qr"><div class="tap"><span class="pill">👆 Tap to show QR</span></div></div>
   <p>Scan to style your frame &amp; save your photo</p>
   <p class="hint">Pick your colors right on your own phone</p>
   <button id="retry" class="ghost" onclick="confirmPhoto()" hidden>Try again</button>
@@ -264,19 +270,21 @@ async function confirmPhoto() {
   $('qr').style.visibility = 'hidden';
   $('status').textContent = 'Creating your QR code...';
   try {
+    const base = location.href.replace(/[?#].*$/, '').replace(/[^/]*$/, '');
+    const t = Date.now();
     const res = await fetch(GAS_URL, {
       method: 'POST',
       // อัปโหลดแค่รูปที่ถ่ายเรียงเป็นแถว — มือถือคนสแกนจะประกอบกรอบเอง
-      body: JSON.stringify({ image: makeSheet(lastShots) })
+      // base/layout/t ส่งไปให้ Apps Script สร้าง QR เก็บในโฟลเดอร์ย่อยได้ (ถ้าอัปเดตสคริปต์แล้ว)
+      body: JSON.stringify({ image: makeSheet(lastShots), base, layout: current, t })
     }).then(r => r.json());
-    const base = location.href.replace(/[?#].*$/, '').replace(/[^/]*$/, '');
-    const editUrl = `${base}edit.html?id=${res.id}&l=${current}&t=${Date.now()}`;
+    const editUrl = `${base}edit.html?id=${res.id}&l=${current}&t=${t}`;
     console.log('editUrl:', editUrl);
     $('qr').src = 'https://api.qrserver.com/v1/create-qr-code/?size=400x400&data='
                   + encodeURIComponent(editUrl);
     $('qr').style.visibility = 'visible';
     $('status').textContent = 'All done! 🎉';
-    qrTimer = setTimeout(reset, 60000);
+    armBlur();
   } catch (e) {
     console.error(e);
     $('status').textContent = 'Upload failed. Please try again.';
@@ -284,8 +292,17 @@ async function confirmPhoto() {
   }
 }
 
+// QR เบลอเองหลัง 30 วินาที — แตะที่ QR เพื่อให้ชัดอีกครั้ง
+function armBlur() {
+  clearTimeout(qrTimer);
+  $('qrbox').classList.remove('blur');
+  qrTimer = setTimeout(() => $('qrbox').classList.add('blur'), 30000);
+}
+$('qrbox').onclick = () => { if ($('qrbox').classList.contains('blur')) armBlur(); };
+
 function reset() {
   clearTimeout(qrTimer);
+  $('qrbox').classList.remove('blur');
   $('qr').src = '';
   show('s-start');
 }
