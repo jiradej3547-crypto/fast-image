@@ -13,20 +13,20 @@ const DEFAULT_STYLE = { bg: '#f5f0e6', text: '146th Graduation Ceremony', date: 
 const COLORS = ['#f5f0e6', '#ffffff', '#111111', '#f8c8d8', '#bfe3ff',
                 '#c8f0d8', '#c1121f', '#1b5e3a', '#6c4ab6'];
 
-/* ---------- แบบกรอบ (ขอบแคบแบบตู้จริง, ทุกช่องจัตุรัส) ---------- */
-const M = 28;   // ขอบซ้าย/ขวา
-const G = 16;   // ช่องว่างระหว่างรูป
-
+/* ---------- แบบกรอบ (ทุกช่องจัตุรัส) ---------- */
+// ขอบซ้าย/ขวา (m) และช่องว่างระหว่างรูป (g) คิดตามขนาดกรอบ — อยากให้ขอบกว้าง/แคบ แก้ตัวเลข 0.12 กับ 0.4
 function makeLayout(name, cols, rows, S, frame) {
-  const w = 2 * M + cols * S + (cols - 1) * G;
+  const m = Math.round(Math.max(64, cols * S * 0.12));
+  const g = Math.round(m * 0.4);
+  const w = 2 * m + cols * S + (cols - 1) * g;
   const head = Math.round(Math.max(190, w * 0.23));        // ส่วนหัว: โลโก้ + ข้อความ
-  const band = Math.round(Math.max(150, w * 0.14));        // ส่วนล่าง: ป้ายทอง + วันที่
-  const h = head + rows * S + (rows - 1) * G + band;
+  const band = Math.round(Math.max(150, w * 0.15));        // ส่วนล่าง: ข้อความงาน + วันที่
+  const h = head + rows * S + (rows - 1) * g + band;
   const slots = [];
   for (let r = 0; r < rows; r++)
     for (let c = 0; c < cols; c++)
-      slots.push([M + c * (S + G), head + r * (S + G), S, S]);
-  return { name, w, h, head, band, frame, slots };
+      slots.push([m + c * (S + g), head + r * (S + g), S, S]);
+  return { name, w, h, m, head, band, frame, slots };
 }
 
 const LAYOUTS = {
@@ -96,7 +96,7 @@ async function drawHeader(ctx, L, s, st) {
   const gap = lh * 0.16;
   let total = (logo ? lh + gap * 2 : 0) + tw;
   // ถ้ากว้างเกิน ย่อทั้งชุดลง
-  const k = Math.min(1, (L.w - 2 * M) / total);
+  const k = Math.min(1, (L.w - 2 * L.m) / total);
   const lsz = lh * k, g2 = gap * k, f2 = fs * k;
   total *= k;
   let x = (L.w - total) / 2;
@@ -118,36 +118,22 @@ async function drawHeader(ctx, L, s, st) {
   });
 }
 
-/* ---------- ส่วนล่าง: ป้ายทอง + วันที่ ---------- */
+/* ---------- ส่วนล่าง: ข้อความงาน + วันที่ ---------- */
 function drawBand(ctx, L, s, st) {
   const top = L.h - L.band;
-  const ph = L.band * 0.46;                          // ความสูงป้าย
-  const py = top + L.band * 0.22;
-  const pw = Math.min(L.w - 2 * M, L.w * 0.78);
-  const px = (L.w - pw) / 2;
+  const light = isLight(st.bg);
 
-  // ป้ายทอง
-  const grad = ctx.createLinearGradient(px * s, 0, (px + pw) * s, 0);
-  grad.addColorStop(0, '#b8892f');
-  grad.addColorStop(0.25, '#f3dc8a');
-  grad.addColorStop(0.5, '#e6c46a');
-  grad.addColorStop(0.75, '#f6e39a');
-  grad.addColorStop(1, '#b8892f');
-  roundRect(ctx, px * s, py * s, pw * s, ph * s, ph * 0.14 * s);
-  ctx.fillStyle = grad; ctx.fill();
-  ctx.lineWidth = Math.max(1, 2 * s); ctx.strokeStyle = '#9a7425'; ctx.stroke();
-
-  // ข้อความบนป้าย
+  // ข้อความงาน (ตัวอักษรอย่างเดียว ไม่มีพื้นหลัง)
   if (st.text) {
-    let fs = ph * 0.5;
+    let fs = L.band * 0.30;
     const f = n => `italic bold ${n * s}px Georgia, "Times New Roman", serif`;
     ctx.font = f(fs);
     const tw = ctx.measureText(st.text).width / s;
-    const maxW = pw * 0.9;
+    const maxW = L.w - 2 * L.m;
     if (tw > maxW) { fs *= maxW / tw; ctx.font = f(fs); }
-    ctx.fillStyle = '#4a3410';
+    ctx.fillStyle = light ? '#5a4214' : '#e6c46a';
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText(st.text, L.w / 2 * s, (py + ph / 2) * s);
+    ctx.fillText(st.text, L.w / 2 * s, (top + L.band * 0.42) * s);
   }
 
   // วันที่ มุมขวาล่าง
@@ -156,7 +142,7 @@ function drawBand(ctx, L, s, st) {
     ctx.globalAlpha = 0.6;
     ctx.font = `${L.band * 0.12 * s}px "Segoe UI", Roboto, Arial, sans-serif`;
     ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
-    ctx.fillText(new Date().toLocaleDateString('th-TH'), (L.w - M) * s, (top + L.band * 0.84) * s);
+    ctx.fillText(new Date().toLocaleDateString('th-TH'), (L.w - L.m) * s, (top + L.band * 0.82) * s);
     ctx.globalAlpha = 1;
   }
 }
